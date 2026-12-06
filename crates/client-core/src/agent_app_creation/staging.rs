@@ -1,6 +1,6 @@
 //! Preparation creates one signed pending review; it never creates the document.
 use super::*;
-use crate::{AgentRequestDto, AgentToolApprovalInput};
+use crate::{approvals::tool_review, AgentRequestDto, AgentToolApprovalInput};
 use types::EventBody;
 
 impl Client {
@@ -75,7 +75,7 @@ impl Client {
             }
             return Ok(e.request_dto(existing));
         }
-        let operation = shared::operation(&p.canonical_tool);
+        let operation = tool_review::operation(&p.canonical_tool);
         let mut request = AgentRequest {
             id: types::new_id("rq")?,
             agent: actor.clone(),

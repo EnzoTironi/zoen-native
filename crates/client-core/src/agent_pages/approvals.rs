@@ -1,8 +1,8 @@
 //! Schema2 is a closed native Page contract inside the existing signed envelope.
 use super::{invalid, stale, AgentPageTurn, Client, R};
 use crate::{
-    agent_binary_documents::tool_approvals as shared,
     agent_page_tools as tools,
+    approvals::tool_review,
     engine::{ReqStatus, State},
     AgentRequestDto, AgentToolApprovalInput,
 };
@@ -233,8 +233,8 @@ impl Client {
             }
             return Ok(e.request_dto(r));
         }
-        let operation = shared::operation(&p.canonical_tool);
-        let mut detail = shared::review_detail(&p, &current.title);
+        let operation = tool_review::operation(&p.canonical_tool);
+        let mut detail = tool_review::review_detail(&p, &current.title);
         if p.canonical_tool == "replace_page_block" {
             let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
             let index = current

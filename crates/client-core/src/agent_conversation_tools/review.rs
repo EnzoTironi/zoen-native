@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    agent_binary_documents::tool_approvals as shared, engine::Engine, AgentRequestDto,
-    AgentToolApprovalInput,
-};
+use crate::{approvals::tool_review, engine::Engine, AgentRequestDto, AgentToolApprovalInput};
 use types::{ActionClass, AgentRequest, EventBody, ToolProposal};
 
 /// Rust-only permit. Every use checks current signed authority again.
@@ -133,7 +130,7 @@ impl Engine {
         let mut req = AgentRequest {
             id: types::new_id("rq")?,
             agent: actor.clone(),
-            title: shared::operation(TOOL),
+            title: tool_review::operation(TOOL),
             detail: format!(
                 "“{}”\n{} · {} {}",
                 query.query,

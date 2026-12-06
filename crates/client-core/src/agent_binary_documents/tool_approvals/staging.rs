@@ -1,6 +1,7 @@
 //! Existing staging on the same canonical Client authority.
 
 use super::*;
+use crate::approvals::tool_review::{operation, review_detail};
 
 impl Client {
     pub fn stage_tool_approval(

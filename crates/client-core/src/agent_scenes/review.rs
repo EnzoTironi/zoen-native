@@ -1,5 +1,5 @@
 use super::*;
-use crate::{AgentRequestDto, AgentToolApprovalInput};
+use crate::{approvals::tool_review, AgentRequestDto, AgentToolApprovalInput};
 use types::TrustLevel;
 
 pub struct ApprovedSceneTurn {
@@ -126,7 +126,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
         && req.item.is_none()
         && req.line.is_none()
         && req.action == ActionClass::Reversible
-        && req.detail == shared::review_detail(p, &app.title)
+        && req.detail == tool_review::review_detail(p, &app.title)
         && state.writer(space, &req.agent)
         && state.writer(space, &p.owner)
         && state.writer(space, &p.serving)
@@ -243,8 +243,8 @@ impl Client {
         let mut req = AgentRequest {
             id: types::new_id("rq")?,
             agent: current.actor_id.clone(),
-            title: shared::operation(&p.canonical_tool),
-            detail: shared::review_detail(&p, &current.title),
+            title: tool_review::operation(&p.canonical_tool),
+            detail: tool_review::review_detail(&p, &current.title),
             audience: "This conversation".into(),
             action: ActionClass::Reversible,
             content_hash: String::new(),

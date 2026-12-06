@@ -46,7 +46,7 @@ impl Engine {
                         } else { String::new() }
                     }, |version|version.content.title()),
                 version: p.version,
-                operation: crate::agent_binary_documents::tool_approvals::operation(&p.canonical_tool),
+                operation: crate::approvals::tool_review::operation(&p.canonical_tool),
                 expires_ms: p.expires_at_ms,
                 preview_kind: if p.schema==crate::agent_conversation_tools::SCHEMA { Some("conversation".into()) } else if p.schema==5 { Some("site".into()) } else if p.schema==6 && p.canonical_tool=="replace_scene" { Some("scene".into()) } else { None },
                 review: Some(self.tool_review_dto(r, p)),
