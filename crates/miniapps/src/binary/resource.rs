@@ -1,9 +1,11 @@
-//! The existing zero-egress runtime/resource checks shared by two fixed formats.
-use super::Format;
+//! The existing zero-egress runtime/resource checks shared by the pinned binary editors.
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use url::Url;
 pub(crate) struct RuntimePins {
+    pub id: &'static str,
+    pub resource_uri: &'static str,
+    pub revision: &'static str,
     pub module_file: &'static str,
     pub module_bytes: u64,
     pub module_sha: &'static str,
@@ -57,20 +59,15 @@ fn asset(
 }
 /// Defensive availability check in addition to the independently verified JS loader.
 /// Exact code identities change only through an explicit reviewed pinned build update.
-pub(crate) fn valid_resource(
-    format: Format,
-    pins: &RuntimePins,
-    html: &str,
-    manifest: &str,
-) -> bool {
+pub(crate) fn valid_resource(pins: &RuntimePins, html: &str, manifest: &str) -> bool {
     if html.is_empty() || html.len() > 8 << 20 || manifest.len() > 65_536 {
         return false;
     }
     let Ok(value) = serde_json::from_str::<Value>(manifest) else {
         return false;
     };
-    if value["id"] != format.id()
-        || value["resourceUri"] != format.resource()
+    if value["id"] != pins.id
+        || value["resourceUri"] != pins.resource_uri
         || value["mimeType"] != crate::MIME
         || value["bytes"].as_u64() != Some(html.len() as u64)
         || value["sha256"].as_str()
@@ -106,8 +103,8 @@ pub(crate) fn valid_resource(
         runtime,
         &["schema", "engine", "revision", "abi", "module", "wasm"],
     ) || runtime["schema"].as_u64() != Some(1)
-        || runtime["engine"] != format.id()
-        || runtime["revision"] != format.revision()
+        || runtime["engine"] != pins.id
+        || runtime["revision"] != pins.revision
         || runtime["abi"] != "zoen-host-v1"
     {
         return false;
@@ -118,7 +115,7 @@ pub(crate) fn valid_resource(
         pins.module_bytes,
         pins.module_sha,
         "text/javascript",
-        format.revision(),
+        pins.revision,
     ) else {
         return false;
     };
@@ -128,7 +125,7 @@ pub(crate) fn valid_resource(
         pins.wasm_bytes,
         pins.wasm_sha,
         "application/wasm",
-        format.revision(),
+        pins.revision,
     ) else {
         return false;
     };

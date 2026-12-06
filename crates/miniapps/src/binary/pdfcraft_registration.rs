@@ -1,11 +1,8 @@
 //! Explicit build configuration gates the real, pinned `PdfCraft` editor package.
 #![warn(clippy::pedantic, clippy::perf)]
-use super::{
-    resource::{self, RuntimePins},
-    Format,
-};
+use super::resource::{self, RuntimePins};
 use crate::{
-    pdfcraft::{Document, APP, RESOURCE},
+    pdfcraft::{Document, APP, ENGINE_REVISION, RESOURCE},
     AppSpec, ToolSpec,
 };
 use localization::{t, ts};
@@ -19,6 +16,9 @@ pub const MANIFEST: &str = match option_env!("ZOEN_PDFCRAFT_RESOURCE_MANIFEST_JS
     None => include_str!("../../resources/pdfcraft.manifest.json"),
 };
 const PINS: RuntimePins = RuntimePins {
+    id: APP,
+    resource_uri: RESOURCE,
+    revision: ENGINE_REVISION,
     module_file: "pdfcraft.js",
     module_bytes: 164_127,
     module_sha: "192e0929e2866efb678e5444978b3aab1dc058da7ccabd9813b7faea75d9a81c",
@@ -28,7 +28,7 @@ const PINS: RuntimePins = RuntimePins {
 };
 #[must_use]
 pub fn valid_resource(html: &str, manifest: &str) -> bool {
-    resource::valid_resource(Format::Pdfcraft, &PINS, html, manifest)
+    resource::valid_resource(&PINS, html, manifest)
 }
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
@@ -118,11 +118,8 @@ mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
     fn fixture() -> Value {
-        let base = format!(
-            "https://runtime.invalid/pdfcraft/{}/",
-            Format::Pdfcraft.revision()
-        );
-        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":Format::Pdfcraft.revision(),"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
+        let base = format!("https://runtime.invalid/pdfcraft/{ENGINE_REVISION}/");
+        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":ENGINE_REVISION,"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
     }
     #[test]
     fn pdf_factory_requires_exact_real_package_and_never_default_enables() {
@@ -154,6 +151,8 @@ mod tests {
     fn pdf_registration_refuses_wrong_engine_asset_hash_abi_and_permissions() {
         let good = fixture();
         for (path, value) in [
+            ("/id", json!("other")),
+            ("/resourceUri", json!("ui://another/artifact")),
             ("/runtimePackage/engine", json!("gridcraft")),
             ("/runtimePackage/revision", json!("foreign")),
             ("/runtimePackage/abi", json!("other")),
