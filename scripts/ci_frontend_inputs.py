@@ -43,7 +43,7 @@ FRONTEND_CONTRACTS = {
     "miniapps/deckcraft-ui/build-runtime.mjs": "6af2fd64c6a5500387e2e668943dad5caffeaed6f9b12a9edc4978de4015f36f",
     "miniapps/deckcraft-ui/build-resource-manifest.mjs": "b42a717513b924557cc5bdba395424763469b2813eede6fa1790fd18c3a30b27",
     "crates/zoen-agentd/src/citizen/codex.rs": "4d5e32fb4677abf8e2429b7a8867c50ca7e9998dc2d073dc8e0d6e4f9def41df",
-    "crates/zoen-relay/src/lib.rs": "eadb4c56405fb0cfe484d251fff592da47aafc0483fcf045d2caa2fd851c8dee",
+    "crates/zoen-relay/src/lib.rs": "115ab343725c6ebcef95634a701904e8e648e5f335d131231ba5ecf2762a5a0f",
     "Cargo.toml": "c267a3495ffaee0bc629edfaeb0226aa57578085057d91bebf66b38f0235d92d",
     ".github/workflows/ci.yml": "59a794e66bcb515c7385efaef728df44658077353f11a381b653797964737f81",
     ".github/workflows/expo.yml": "5392b0c48c04ae2b24fd1c6edad1c8da1e04f9d033e4f245aeccb2e71ba84838",

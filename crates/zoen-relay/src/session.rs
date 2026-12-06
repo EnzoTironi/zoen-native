@@ -55,8 +55,9 @@ use authentication::{handshake, LoggedIn};
 /// to the author it concerns (`Session::receipt_audience`).
 pub const RECEIPT_BROADCAST_MAX: usize = 16;
 
-pub const MAX_FRAME: usize = relay_admission::portable::MAX_FRAME_BYTES;
-pub const MAX_ENVELOPE: usize = relay_admission::portable::MAX_ENVELOPE_BYTES;
+pub use relay_admission::portable::{
+    MAX_ENVELOPE_BYTES as MAX_ENVELOPE, MAX_FRAME_BYTES as MAX_FRAME,
+};
 const SYNC_PAGE: usize = 500;
 
 struct Session {
