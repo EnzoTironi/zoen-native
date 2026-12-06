@@ -1,13 +1,8 @@
 use super::{
-    block_map, block_position, error, integer, set_budget, set_text, string, text_container,
-    BlockKind, Digest, HashMap, HashSet, LoroMap, LoroText, LoroValue, Page, PlanDoc, PlanLine,
-    Result, Sha256, ValueOrContainer,
+    block_map, block_position, error, integer, set_budget, set_text, stable_id, string,
+    text_container, BlockKind, HashMap, HashSet, LoroMap, LoroText, LoroValue, Page, PlanDoc,
+    PlanLine, Result, ValueOrContainer,
 };
-
-pub(super) fn stable_id(root: &str, kind: &str, legacy: &str, occurrence: usize) -> Result<String> {
-    let bytes = serde_json::to_vec(&(root, kind, legacy, occurrence)).map_err(error)?;
-    Ok(hex::encode(Sha256::digest(bytes)))
-}
 
 struct Desired {
     id: String,

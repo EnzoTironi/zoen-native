@@ -1,7 +1,7 @@
 use super::{
-    budget, edit, error, find, initialize_block, line, line_hash, string, BlockKind, Container,
-    ExpectedLine, LoroMap, LoroText, LoroValue, Node, Page, PlanCommand, PlanError, PlanLine,
-    Result, ValueOrContainer,
+    admission::unused_id, block_position, budget, error, find, initialize_block, line, line_hash,
+    BlockKind, ExpectedLine, LoroMap, LoroText, LoroValue, Node, Page, PlanCommand, PlanError,
+    PlanLine, Result,
 };
 
 pub(super) fn set_budget(map: &LoroMap, value: Option<i64>) -> Result<()> {
@@ -13,29 +13,6 @@ pub(super) fn set_budget(map: &LoroMap, value: Option<i64>) -> Result<()> {
         .map_err(error)?;
     }
     Ok(())
-}
-
-pub(super) fn block_map(page: &Page, index: usize) -> Result<LoroMap> {
-    match page.blocks_list().get(index) {
-        Some(ValueOrContainer::Container(Container::Map(m))) => Ok(m),
-        _ => Err(error("invalid block map")),
-    }
-}
-
-pub(super) fn block_position(page: &Page, id: &str) -> Result<Option<usize>> {
-    for i in 0..page.blocks_list().len() {
-        if string(&block_map(page, i)?, "id")? == id {
-            return Ok(Some(i));
-        }
-    }
-    Ok(None)
-}
-
-pub(super) fn text_container(map: &LoroMap) -> Result<LoroText> {
-    match map.get("text") {
-        Some(ValueOrContainer::Container(Container::Text(t))) => Ok(t),
-        _ => Err(error("invalid rich text container")),
-    }
 }
 
 // Deterministic scalar-index edit, preserving source bytes including CRLF/U+2028.
@@ -72,12 +49,6 @@ pub(super) fn check_line(node: &Node, expected: &ExpectedLine) -> Result<PlanLin
         }
     }
     Ok(value)
-}
-
-pub(super) fn new_block_id() -> Result<String> {
-    let mut bytes = [0; 16];
-    getrandom::getrandom(&mut bytes).map_err(error)?;
-    Ok(hex::encode(bytes))
 }
 
 pub(super) fn apply_command(
@@ -143,7 +114,7 @@ pub(super) fn apply_command(
                 .iter()
                 .position(|n| n.kind == BlockKind::Section)
                 .map_or(nodes.len(), |i| start + 1 + i);
-            let id = edit::unused_id(page)?;
+            let id = unused_id(page)?;
             let line = PlanLine {
                 id: format!("ln_{id}"),
                 text: text.clone(),
@@ -155,7 +126,7 @@ pub(super) fn apply_command(
             return Ok(Some(id));
         }
         PlanCommand::AddSection { title } => {
-            let id = edit::unused_id(page)?;
+            let id = unused_id(page)?;
             let map = list
                 .insert_container(list.len(), LoroMap::new())
                 .map_err(error)?;

@@ -1,5 +1,6 @@
 use super::*;
-use loro::{IdSpan, JsonSchema, JsonTextOp};
+use crate::Run;
+use loro::{IdSpan, JsonMovableListOp, JsonOpContent, JsonSchema, JsonTextOp};
 
 const RAW: &str = "a😀b\r\n\0e\u{301}\r\u{85}\u{2029}tail";
 
@@ -368,7 +369,32 @@ fn all_supported_prose_kinds_remain_typed_and_only_derived_plan_doc_omits_them()
         PlanBlockContent::Prose { kind: Kind::Quote }
     );
     let mut receiver = seed().open_editor().unwrap();
-    receiver.import(&wire(&doc.full_update())).unwrap();
+    let packet = wire(&doc.full_update());
+    let role_ids: std::collections::BTreeSet<_> = packet
+        .0
+        .changes
+        .iter()
+        .flat_map(|change| &change.ops)
+        .filter_map(|op| match &op.content {
+            JsonOpContent::Map(loro::JsonMapOp::Insert {
+                key,
+                value: LoroValue::String(role),
+            }) if key == "kind" => Some(role.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        role_ids,
+        [
+            "plan_title",
+            "plan_summary",
+            "plan_section",
+            "plan_line",
+            "plan_prose"
+        ]
+        .into()
+    );
+    receiver.import(&packet).unwrap();
     assert_eq!(
         receiver.semantic_hash().unwrap(),
         doc.semantic_hash().unwrap()

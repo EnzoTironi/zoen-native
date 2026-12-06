@@ -1,8 +1,36 @@
+use crate::{Attrs, Kind, Run};
+use loro::{LoroText, TextDelta};
+use serde::Serialize;
+
 use super::{
-    edit, error, stable_id, text_container, BlockKind, Container, ContainerTrait, Digest, HashSet,
-    LineView, LoroMap, LoroValue, Node, Page, PlanLine, PlanView, Result, SectionView, Sha256,
+    codec::{parse_prose_kind, validate_mark_value},
+    error, parse_role, stable_id, BlockKind, Container, ContainerTrait, Digest, HashSet, LineView,
+    LoroMap, LoroValue, Node, Page, PlanDocument, PlanLine, PlanView, Result, SectionView, Sha256,
     TotalCents, ValueOrContainer, SCHEMA,
 };
+
+pub(super) fn block_map(page: &Page, index: usize) -> Result<LoroMap> {
+    match page.blocks_list().get(index) {
+        Some(ValueOrContainer::Container(Container::Map(m))) => Ok(m),
+        _ => Err(error("invalid block map")),
+    }
+}
+
+pub(super) fn block_position(page: &Page, id: &str) -> Result<Option<usize>> {
+    for i in 0..page.blocks_list().len() {
+        if string(&block_map(page, i)?, "id")? == id {
+            return Ok(Some(i));
+        }
+    }
+    Ok(None)
+}
+
+pub(super) fn text_container(map: &LoroMap) -> Result<LoroText> {
+    match map.get("text") {
+        Some(ValueOrContainer::Container(Container::Text(t))) => Ok(t),
+        _ => Err(error("invalid rich text container")),
+    }
+}
 
 pub(super) fn string(map: &LoroMap, key: &str) -> Result<String> {
     match map.get(key) {
@@ -83,17 +111,6 @@ pub(super) fn read_nodes(page: &Page, root: &str) -> Result<Vec<Node>> {
     Ok(result)
 }
 
-pub(super) fn parse_role(value: &str) -> Result<BlockKind> {
-    match value {
-        "plan_title" => Ok(BlockKind::Title),
-        "plan_summary" => Ok(BlockKind::Summary),
-        "plan_section" => Ok(BlockKind::Section),
-        "plan_line" => Ok(BlockKind::Line),
-        "plan_prose" => Ok(BlockKind::Prose),
-        _ => Err(error("unsupported typed plan block")),
-    }
-}
-
 pub(super) fn role_key(kind: BlockKind, key: &str) -> bool {
     matches!(key, "id" | "kind" | "text")
         || match kind {
@@ -128,11 +145,11 @@ pub(super) fn read_node(map: LoroMap) -> Result<Node> {
             line(&node)?;
         }
         BlockKind::Prose => {
-            edit::parse_prose_kind(&string(&node.map, "prose_kind")?)?;
+            parse_prose_kind(&string(&node.map, "prose_kind")?)?;
         }
         BlockKind::Summary | BlockKind::Section => {}
     }
-    edit::read_runs(&node.text)?;
+    read_runs(&node.text)?;
     Ok(node)
 }
 
@@ -189,4 +206,138 @@ pub(super) fn project(page: &Page, root: &str) -> Result<PlanView> {
         sections,
         total,
     })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlanBlock {
+    pub id: String,
+    pub content: PlanBlockContent,
+    pub runs: Vec<Run>,
+}
+
+impl PlanBlock {
+    pub fn plain_text(&self) -> String {
+        self.runs.iter().map(|run| run.text.as_str()).collect()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub enum PlanBlockContent {
+    Title {
+        budget_cents: Option<i64>,
+    },
+    Summary,
+    Section,
+    Line {
+        legacy_id: String,
+        cost_cents: i64,
+        done: bool,
+    },
+    Prose {
+        kind: Kind,
+    },
+}
+
+impl PlanBlockContent {
+    pub(super) fn role(&self) -> BlockKind {
+        match self {
+            Self::Title { .. } => BlockKind::Title,
+            Self::Summary => BlockKind::Summary,
+            Self::Section => BlockKind::Section,
+            Self::Line { .. } => BlockKind::Line,
+            Self::Prose { .. } => BlockKind::Prose,
+        }
+    }
+}
+
+impl PlanDocument {
+    pub fn blocks(&self) -> Result<Vec<PlanBlock>> {
+        read_nodes(&self.page, self.seed.root())?
+            .iter()
+            .map(project_block)
+            .collect()
+    }
+
+    /// Exact typed block content and canonical supported marks. Financial approval keeps
+    /// its separate text/cents-only hash through ExpectedLine.
+    pub fn semantic_hash(&self) -> Result<String> {
+        let mut hash = Sha256::new().chain_update(b"zoen-plan-semantic-v1\0");
+        for block in self.blocks()? {
+            let bytes = serde_json::to_vec(&(
+                &block.id,
+                &block.content,
+                block.plain_text(),
+                crate::canonical_spans(&block.runs),
+            ))
+            .map_err(error)?;
+            hash.update((bytes.len() as u64).to_le_bytes());
+            hash.update(bytes);
+        }
+        Ok(hex::encode(hash.finalize()))
+    }
+}
+
+fn project_block(node: &Node) -> Result<PlanBlock> {
+    let content = match node.kind {
+        BlockKind::Title => PlanBlockContent::Title {
+            budget_cents: budget(&node.map)?,
+        },
+        BlockKind::Summary => PlanBlockContent::Summary,
+        BlockKind::Section => PlanBlockContent::Section,
+        BlockKind::Line => {
+            let value = line(node)?;
+            PlanBlockContent::Line {
+                legacy_id: value.id,
+                cost_cents: value.cost_cents,
+                done: value.done,
+            }
+        }
+        BlockKind::Prose => PlanBlockContent::Prose {
+            kind: parse_prose_kind(&string(&node.map, "prose_kind")?)?,
+        },
+    };
+    Ok(PlanBlock {
+        id: node.id.clone(),
+        content,
+        runs: read_runs(&node.text)?,
+    })
+}
+
+pub(super) fn read_runs(text: &LoroText) -> Result<Vec<Run>> {
+    let mut runs: Vec<Run> = Vec::new();
+    for delta in text.to_delta() {
+        let TextDelta::Insert { insert, attributes } = delta else {
+            return Err(error("unsupported plan text delta"));
+        };
+        let mut attrs = Attrs::default();
+        for (key, value) in attributes.unwrap_or_default() {
+            validate_mark_value(&key, &value)?;
+            let on = matches!(value, LoroValue::Bool(true));
+            match key.as_str() {
+                "b" => attrs.bold = on,
+                "i" => attrs.italic = on,
+                "s" => attrs.strike = on,
+                "c" => attrs.code = on,
+                "hb" => attrs.hard_break = on,
+                "a" => {
+                    if let LoroValue::String(url) = value {
+                        attrs.link = Some(url.to_string());
+                    }
+                }
+                _ => return Err(error("unsupported plan mark")),
+            }
+        }
+        if insert.is_empty() {
+            continue;
+        }
+        if let Some(previous) = runs.last_mut().filter(|run| run.attrs == attrs) {
+            previous.text.push_str(&insert);
+        } else {
+            runs.push(Run {
+                text: insert,
+                attrs,
+            });
+        }
+    }
+    Ok(runs)
 }

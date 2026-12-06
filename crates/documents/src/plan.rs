@@ -1,4 +1,4 @@
-//! Isolated typed Plan experiment. No production Page codec or client uses this module.
+//! Typed Plan documents shared by the native and browser clients.
 //!
 //! Plans use Page's Loro document and one movable block list, without Page::blocks' fallback
 //! decoder. Financial fields are independent registers; rich text retains exact legacy bytes.
@@ -9,19 +9,18 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use loro::{
-    Container, ContainerTrait, JsonMapOp, JsonOpContent, JsonSchema, LoroMap, LoroText, LoroValue,
-    ValueOrContainer,
-};
+use loro::{Container, ContainerTrait, JsonSchema, LoroMap, LoroText, LoroValue, ValueOrContainer};
 use sha2::{Digest, Sha256};
 use types::{PlanDoc, PlanLine, PlanSection};
 
 use crate::{Frontiers, Page, VersionVector};
 
+mod admission;
 mod codec;
 mod edit;
 pub use codec::{MAX_PLAN_ATOMS, MAX_PLAN_CHANGES, MAX_PLAN_PACKET_BYTES, MAX_PLAN_RAW_OPS};
-pub use edit::{PlanBlock, PlanBlockContent, PlanBlockEdit, PlanRevision};
+pub use edit::{PlanBlockEdit, PlanRevision};
+pub use projection::{PlanBlock, PlanBlockContent};
 
 const MIGRATION_PEER: u64 = 0;
 const SCHEMA: &str = "plan-experiment-1";
@@ -146,8 +145,8 @@ impl CanonicalPlanSeed {
 pub struct PlanVersion(VersionVector);
 
 /// Opaque inspectable operations with a bounded, explicitly versioned JSON codec.
-/// No production PageContent caller is activated. Ordinary Page binary payloads are
-/// unsupported here; raw original operations are inspected before collision-eliding import.
+/// Plan imports inspect original operations before Loro can elide collisions.
+/// Ordinary Page binary updates have a separate codec.
 #[derive(Debug, Clone)]
 pub struct PlanUpdate(JsonSchema);
 
@@ -337,29 +336,6 @@ impl PlanDocument {
         Ok(())
     }
 
-    fn import_staged(&self, update: &PlanUpdate, seed: &CanonicalPlanSeed) -> Result<Page> {
-        codec::validate(&self.page, update, seed)?;
-        validate_identity_operations(&self.page, update)?;
-        edit::validate_operations(&self.page, update)?;
-        let staged = editor_fork(&self.page)?;
-        let status = staged
-            .doc
-            .import_json_updates(update.0.clone())
-            .map_err(error)?;
-        if status.pending.is_some_and(|p| !p.is_empty())
-            || update
-                .0
-                .start_version
-                .iter()
-                .any(|id| !staged.version().includes_id(id))
-        {
-            return Err(PlanError::MissingDependencies);
-        }
-        read_nodes(&staged, seed.root())?;
-        edit::validate_touched_maps(&staged, update)?;
-        Ok(staged)
-    }
-
     pub fn apply(&mut self, command: PlanCommand) -> Result<CommandResult> {
         let staged = editor_fork(&self.page)?;
         let nodes = read_nodes(&staged, self.seed.root())?;
@@ -399,58 +375,6 @@ fn editor_fork(page: &Page) -> Result<Page> {
     Ok(Page { doc })
 }
 
-fn immutable_key(key: &str) -> bool {
-    matches!(key, "id" | "kind" | "line_id" | "text" | "schema" | "root")
-}
-
-// Covered operations have already passed exact collision validation. Inspect new identity
-// writes against retained map state, including blocks removed from the visible list, so
-// validation does not export the document's entire history on every bounded packet.
-fn validate_identity_operations(page: &Page, update: &PlanUpdate) -> Result<()> {
-    let mut known = HashMap::new();
-    let vv = page.version();
-    for change in &update.0.changes {
-        for op in &change.ops {
-            let JsonOpContent::Map(map) = &op.content else {
-                continue;
-            };
-            let key = match map {
-                JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key } => key,
-            };
-            if !immutable_key(key) {
-                continue;
-            }
-            if op.counter < *vv.get(&change.id.peer).unwrap_or(&0) {
-                continue;
-            }
-            let address = (op.container.clone(), key.clone());
-            let witness = (
-                change.id.peer,
-                op.counter,
-                serde_json::to_value(op).map_err(error)?,
-            );
-            if let Some(prior) = known.get(&address) {
-                if prior != &witness {
-                    return Err(error("immutable plan metadata changed"));
-                }
-            } else {
-                if matches!(map, JsonMapOp::Delete { .. }) {
-                    return Err(error("immutable plan metadata deleted"));
-                }
-                if page
-                    .doc
-                    .try_get_map(op.container.clone())
-                    .is_some_and(|m| m.get(key).is_some())
-                {
-                    return Err(error("immutable plan metadata changed"));
-                }
-                known.insert(address, witness);
-            }
-        }
-    }
-    Ok(())
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BlockKind {
     Title,
@@ -472,6 +396,19 @@ impl BlockKind {
     }
 }
 
+fn parse_role(value: &str) -> Result<BlockKind> {
+    use BlockKind::{Line, Prose, Section, Summary, Title};
+    [Title, Summary, Section, Line, Prose]
+        .into_iter()
+        .find(|kind| kind.id() == value)
+        .ok_or_else(|| error("unsupported typed plan block"))
+}
+
+fn stable_id(root: &str, kind: &str, legacy: &str, occurrence: usize) -> Result<String> {
+    let bytes = serde_json::to_vec(&(root, kind, legacy, occurrence)).map_err(error)?;
+    Ok(hex::encode(Sha256::digest(bytes)))
+}
+
 struct Node {
     id: String,
     kind: BlockKind,
@@ -488,16 +425,15 @@ fn find<'a>(nodes: &'a [Node], block: &str) -> Result<&'a Node> {
 
 mod projection;
 use projection::{
-    budget, integer, line, line_hash, parse_role, project, read_node, read_nodes, role_key, string,
+    block_map, block_position, budget, integer, line, line_hash, project, read_node, read_nodes,
+    role_key, string, text_container,
 };
 
 mod replay;
-use replay::{initialize_block, replay_version, stable_id};
+use replay::{initialize_block, replay_version};
 
 mod commands;
-use commands::{
-    apply_command, block_map, block_position, new_block_id, set_budget, set_text, text_container,
-};
+use commands::{apply_command, set_budget, set_text};
 
 #[cfg(test)]
 mod tests;

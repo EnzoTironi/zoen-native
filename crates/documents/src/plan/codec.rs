@@ -14,6 +14,7 @@ mod validation;
 use atoms::atoms;
 use json::strict_json;
 pub(super) use json::{bounded_json, strict_value};
+pub(super) use operations::{parse_prose_kind, validate_mark_value};
 pub(super) use validation::validate;
 
 /// Matches the existing Page observed-context byte ceiling. Inline/blob selection is separate.
