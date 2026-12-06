@@ -46,7 +46,7 @@ FRONTEND_CONTRACTS = {
     "crates/zoen-relay/src/lib.rs": "115ab343725c6ebcef95634a701904e8e648e5f335d131231ba5ecf2762a5a0f",
     "Cargo.toml": "c267a3495ffaee0bc629edfaeb0226aa57578085057d91bebf66b38f0235d92d",
     ".github/workflows/ci.yml": "59a794e66bcb515c7385efaef728df44658077353f11a381b653797964737f81",
-    ".github/workflows/expo.yml": "5392b0c48c04ae2b24fd1c6edad1c8da1e04f9d033e4f245aeccb2e71ba84838",
+    ".github/workflows/expo.yml": "bf39ef5e0a81b69b105ce119d402c14c94a4e2a852b5fce5d3e78bb5882f0d6e",
     "scripts/rust-version": "562935b632af120c5b6afb7e3be9b46790c417de437b6852fd2a49325db0c3cd",
     "scripts/ci-install-rust.sh": "263827425dae62bcc7058d5e3e0b530018d5f8d9158848e8bde5c80e08f97463",
     # Android installer and its invoked fixtures are real workflow inputs.

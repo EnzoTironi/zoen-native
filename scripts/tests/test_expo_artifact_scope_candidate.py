@@ -2,7 +2,8 @@
 import hashlib
 import json
 import os
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
 import tempfile
@@ -193,13 +194,24 @@ class CandidateTests(unittest.TestCase):
             self.assertIn("if: env.ZOEN_ANDROID_FULL == 'true'", step)
         self.assertIn("SCOPE_CANDIDATE: ${{ github.sha }}", workflow)
         self.assertIn('--candidate "$SCOPE_CANDIDATE"', workflow)
-        triggers = workflow.split("\npermissions:", 1)[0]
-        events = [triggers.split("  pull_request:\n", 1)[1].split("  push:\n", 1)[0],
-                  triggers.split("  push:\n", 1)[1]]
-        for event in events:
-            for path in ["scripts/expo_artifact_candidate.py", "scripts/ci-documentation-scope.py",
-                         "scripts/ci_frontend_inputs.py", "scripts/tests/test_expo_artifact_scope*.py"]:
-                self.assertIn("'" + path + "'", event)
+
+    def test_both_expo_events_watch_their_script_inputs(self):
+        workflow = (ROOT / ".github/workflows/expo.yml").read_text()
+        triggers, jobs = workflow.split("\njobs:\n", 1)
+        # Include shell and Node/Python entry points referenced by the jobs,
+        # plus shared inputs loaded indirectly by the scope selector.
+        paths = set(re.findall(r"scripts/[\w./-]+\.(?:sh|py|mjs)\b", jobs))
+        paths.update({"scripts/ci-documentation-scope.py", "scripts/ci_frontend_inputs.py",
+                      "scripts/ci_frontend_readers.py", "scripts/ci_static_documents.py",
+                      "scripts/ci_ui_scope.py", "scripts/expo_artifact_candidate.py",
+                      "scripts/expo_artifact_dependencies.py", "scripts/rust-version"})
+        paths.add(Path(__file__).resolve().relative_to(ROOT).as_posix())
+        pull, push = triggers.split("  push:\n", 1)
+        for event, block in [("pull_request", pull), ("push", push)]:
+            patterns = re.findall(r"'(scripts/[^']+)'", block)
+            for path in sorted(paths):
+                with self.subTest(event=event, path=path):
+                    self.assertTrue(any(PurePosixPath(path).match(pattern) for pattern in patterns))
 
     def test_actual_workflow_export_check_requires_a_nonempty_android_bundle(self):
         workflow = (ROOT / ".github/workflows/expo.yml").read_text()
