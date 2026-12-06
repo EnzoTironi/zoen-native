@@ -1,4 +1,8 @@
-import { getBrowserMediaHost, type BrowserMediaHost } from '../core/browser-media.ts';
+import {
+  BrowserPreviewUrls,
+  getBrowserMediaHost,
+  type BrowserMediaHost,
+} from '../core/browser-media.ts';
 import type { FileDto } from '../core/generated/FileDto';
 import { MAX_SELECTED_BYTES, type MediaDriver } from './types.ts';
 
@@ -70,24 +74,8 @@ function previewInfo(info: FileDto): FileDto {
 export function createBrowserMediaDriver(
   resolveHost: () => BrowserMediaHost = getBrowserMediaHost,
 ): MediaDriver {
-  const owned = new Map<string, BrowserMediaHost>();
-  const observed = new WeakSet<BrowserMediaHost>();
+  const previews = new BrowserPreviewUrls();
   const intentOwners = new Map<string, BrowserMediaHost>();
-  function observe(host: BrowserMediaHost) {
-    if (observed.has(host)) return;
-    observed.add(host);
-    host.closed.addEventListener(
-      'abort',
-      () => {
-        for (const [uri, owner] of owned)
-          if (owner === host) {
-            URL.revokeObjectURL(uri);
-            owned.delete(uri);
-          }
-      },
-      { once: true },
-    );
-  }
   return {
     attachmentIntents: {
       async newId() {
@@ -175,7 +163,6 @@ export function createBrowserMediaDriver(
     },
     async materializeFile(itemId, version) {
       const host = resolveHost();
-      observe(host);
       // The signed manifest and exact version travel together through Rust.
       const file = await host.file(itemId, version);
       previewInfo(file.info);
@@ -184,12 +171,11 @@ export function createBrowserMediaDriver(
       current(host, resolveHost);
       if (blob.size !== Number(file.info.bytes) || blob.size > MAX_SELECTED_BYTES)
         throw new Error('O tamanho deste arquivo não corresponde à versão assinada.');
-      const uri = URL.createObjectURL(blob);
-      owned.set(uri, host);
+      const uri = previews.create(host, blob);
       return { uri, itemId: file.itemId, version: file.version, info: file.info };
     },
     async releaseLocalFile(uri) {
-      if (owned.delete(uri)) URL.revokeObjectURL(uri);
+      previews.release(uri);
     },
   };
 }

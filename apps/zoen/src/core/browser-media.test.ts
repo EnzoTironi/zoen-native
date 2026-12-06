@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { resolveObjectURL } from 'node:buffer';
+import { createBrowserProfilePhotoDriver } from '../profile/driver.web.ts';
 import { createBrowserMediaDriver } from '../media/driver.web.ts';
 import { MAX_SELECTED_BYTES } from '../media/types.ts';
 import type { BrowserMediaHost } from './browser-media.ts';
@@ -211,6 +213,39 @@ test('preview reads pin historical version and revoke all decrypted URLs when ac
   assert.deepEqual(revoked, [local?.uri]);
   await media.releaseLocalFile(local!.uri);
   assert.equal(revoked.length, 1);
+});
+
+test('file and photo previews belong to the materializing driver and account session', async () => {
+  const first = fixture();
+  const second = fixture();
+  let host = first.host;
+  const media = createBrowserMediaDriver(() => host);
+  const photos = createBrowserProfilePhotoDriver(() => host);
+  host.profilePhoto = async () => ({
+    bytes: Uint8Array.of(1, 2, 3),
+    mime: 'image/jpeg',
+    sha256: file.sha256,
+  });
+  const attachment = await media.materializeFile('it_signed');
+  const photo = await photos.materialize('owner', 'device', 'person', file.sha256);
+  assert.ok(attachment && photo);
+  await photos.release(attachment.uri);
+  await media.releaseLocalFile(photo.uri);
+  assert.ok(resolveObjectURL(attachment.uri));
+  assert.ok(resolveObjectURL(photo.uri));
+
+  host = second.host;
+  const next = await media.materializeFile('it_signed');
+  assert.ok(next);
+  await photos.release(photo.uri);
+  await photos.release(photo.uri);
+  assert.equal(resolveObjectURL(photo.uri), undefined);
+  assert.ok(resolveObjectURL(attachment.uri));
+  first.controller.abort();
+  assert.equal(resolveObjectURL(attachment.uri), undefined);
+  assert.ok(resolveObjectURL(next.uri));
+  second.controller.abort();
+  assert.equal(resolveObjectURL(next.uri), undefined);
 });
 
 test('a completed file read cannot expose decrypted bytes after its account was replaced', async (t) => {
