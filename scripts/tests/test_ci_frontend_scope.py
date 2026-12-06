@@ -158,6 +158,24 @@ class FrontendScopeTests(FrontendRepositoryFixture):
         self.edit_frontend()
         self.assert_full(self.classify())
 
+    def test_pinned_blob_framing_and_missing_or_nonblob_inputs(self):
+        path = "contracts/fixture.bin"
+        body = b"line one\nline two\x00last byte"
+        SCOPE.FRONTEND_CONTRACTS[path] = hashlib.sha256(body).hexdigest()
+        self.write(path, body)
+        original = self.commit()
+        self.edit_frontend()
+        self.assertTrue(self.classify(base=original)["frontend_only"])
+        for directory in (False, True):
+            with self.subTest(directory=directory):
+                self.git("reset", "--hard", original)
+                Path(path).unlink()
+                if directory:
+                    self.write(path + "/leaf", body)
+                base = self.commit()
+                self.edit_frontend()
+                self.assert_full(self.classify(base=base))
+
     def test_contract_drift_in_either_endpoint_stays_full(self):
         for path in self.pins:
             with self.subTest(path=path):
