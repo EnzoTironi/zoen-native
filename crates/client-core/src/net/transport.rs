@@ -1,60 +1,9 @@
-//! Socket I/O, reconnect outcomes and ordered publication writes.
+//! Socket I/O, handshake refusals and ordered publication writes.
 
 use super::{
-    mpsc, session_with_retries, tracing_like, ClientFrame, Cmd, ConnState, Ctx, Duration,
-    ErrorCode, Exit, HashMap, Identity, Message, Op, PublicationRetries, ServerFrame, Sink,
-    SinkExt, Stream, StreamExt,
+    tracing_like, ClientFrame, Ctx, Duration, ErrorCode, Exit, HashMap, Identity, Message, Op,
+    PublicationRetries, ServerFrame, Sink, SinkExt, Stream, StreamExt,
 };
-
-pub(super) async fn run(ctx: Ctx, mut cmd_rx: mpsc::UnboundedReceiver<Cmd>) {
-    let mut backoff = Duration::from_millis(500);
-    let mut retries = PublicationRetries::default();
-    loop {
-        ctx.set(|s| {
-            s.state = ConnState::Connecting;
-            s.synced = false;
-        });
-        let exit = session_with_retries(&ctx, &mut cmd_rx, &mut backoff, &mut retries).await;
-        let blocked = match exit {
-            Exit::Stop => {
-                ctx.set(|s| s.state = ConnState::Offline);
-                return;
-            }
-            Exit::Blocked(e) => {
-                ctx.set(|s| {
-                    s.state = ConnState::Offline;
-                    s.error = Some(e);
-                });
-                true
-            }
-            Exit::Retry(e) => {
-                tracing_like(&format!("disconnected: {e}"));
-                ctx.set(|s| {
-                    s.state = ConnState::Offline;
-                    s.synced = false;
-                    s.error = Some(e);
-                });
-                false
-            }
-        };
-        // Jittered backoff; a poke (new message, profile fix) retries sooner.
-        let jitter = Duration::from_millis(u64::from(rand_u8()) * 2);
-        let sleep = tokio::time::sleep(backoff + jitter);
-        tokio::pin!(sleep);
-        loop {
-            tokio::select! {
-                () = &mut sleep, if !blocked => break,
-                cmd = cmd_rx.recv() => match cmd {
-                    None | Some(Cmd::Stop) => { ctx.set(|s| s.state = ConnState::Offline); return }
-                    Some(Cmd::Req { reply, .. }) => { let _ = reply.send(Err("offline".into())); }
-                    Some(Cmd::Flush) if blocked => break,
-                    Some(_) => {}
-                }
-            }
-        }
-        backoff = (backoff * 2).min(Duration::from_secs(30));
-    }
-}
 
 /// A handshake refusal: a dependency hiccup or a rate limit retries (no sooner than the relay
 /// asked); anything else waits for the user.
@@ -71,12 +20,6 @@ pub(super) fn refused(code: ErrorCode, message: String, backoff: &mut Duration) 
             Exit::Blocked(message)
         }
     }
-}
-
-pub(super) fn rand_u8() -> u8 {
-    let mut b = [0u8; 1];
-    let _ = getrandom::getrandom(&mut b);
-    b[0]
 }
 
 pub(super) async fn send(sink: &mut Sink, f: &ClientFrame) -> Result<(), String> {

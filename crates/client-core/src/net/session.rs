@@ -1,4 +1,4 @@
-//! One authenticated ordered dispatcher with cursor repair ownership.
+//! Relay session lifecycle, reconnect scheduling and authenticated frame dispatch.
 
 use super::{
     auth_message, complete_reads, cursor_repair, dispatch, flush, http_base, maintenance,
@@ -9,6 +9,62 @@ use super::{
     CAPABILITIES, MAINTENANCE_PERIOD, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 
+pub(super) async fn run(ctx: Ctx, mut cmd_rx: mpsc::UnboundedReceiver<Cmd>) {
+    let mut backoff = Duration::from_millis(500);
+    let mut retries = PublicationRetries::default();
+    loop {
+        ctx.set(|s| {
+            s.state = ConnState::Connecting;
+            s.synced = false;
+        });
+        let exit = session_with_retries(&ctx, &mut cmd_rx, &mut backoff, &mut retries).await;
+        let blocked = match exit {
+            Exit::Stop => {
+                ctx.set(|s| s.state = ConnState::Offline);
+                return;
+            }
+            Exit::Blocked(e) => {
+                ctx.set(|s| {
+                    s.state = ConnState::Offline;
+                    s.error = Some(e);
+                });
+                true
+            }
+            Exit::Retry(e) => {
+                tracing_like(&format!("disconnected: {e}"));
+                ctx.set(|s| {
+                    s.state = ConnState::Offline;
+                    s.synced = false;
+                    s.error = Some(e);
+                });
+                false
+            }
+        };
+        // Jittered backoff; a poke (new message, profile fix) retries sooner.
+        let jitter = Duration::from_millis(u64::from(rand_u8()) * 2);
+        let sleep = tokio::time::sleep(backoff + jitter);
+        tokio::pin!(sleep);
+        loop {
+            tokio::select! {
+                () = &mut sleep, if !blocked => break,
+                cmd = cmd_rx.recv() => match cmd {
+                    None | Some(Cmd::Stop) => { ctx.set(|s| s.state = ConnState::Offline); return }
+                    Some(Cmd::Req { reply, .. }) => { let _ = reply.send(Err("offline".into())); }
+                    Some(Cmd::Flush) if blocked => break,
+                    Some(_) => {}
+                }
+            }
+        }
+        backoff = (backoff * 2).min(Duration::from_secs(30));
+    }
+}
+
+fn rand_u8() -> u8 {
+    let mut b = [0u8; 1];
+    let _ = getrandom::getrandom(&mut b);
+    b[0]
+}
+
 #[cfg(test)]
 pub(super) async fn session(
     ctx: &Ctx,
@@ -18,7 +74,7 @@ pub(super) async fn session(
     session_with_retries(ctx, cmd_rx, backoff, &mut PublicationRetries::default()).await
 }
 
-pub(super) async fn session_with_retries(
+async fn session_with_retries(
     ctx: &Ctx,
     cmd_rx: &mut mpsc::UnboundedReceiver<Cmd>,
     backoff: &mut Duration,
