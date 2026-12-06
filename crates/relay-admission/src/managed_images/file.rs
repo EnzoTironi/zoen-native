@@ -1,10 +1,14 @@
 use super::deployment::Binding;
+use super::digest::digest;
+use super::filesystem::{lock_file, options, regular, sync_directory, unavailable};
 use super::lock::ScopedLock;
 use super::state::State;
+use super::subjects;
 use super::{
     AnchorError, Checkpoint, Deployment, Prepared, Recovery, RuntimeDeployment, SubjectUpdate,
 };
-use std::fs::{self, File, OpenOptions};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -37,58 +41,54 @@ pub struct GenerationGuard {
     _lock: ScopedLock,
 }
 
-pub(super) fn unavailable(_: std::io::Error) -> AnchorError {
-    AnchorError::Unavailable
-}
-pub(super) fn regular(path: &Path) -> Result<(), AnchorError> {
-    let metadata = fs::symlink_metadata(path).map_err(unavailable)?;
-    if !metadata.is_file() {
-        return Err(AnchorError::Invalid);
+impl AnchorReader {
+    /// Inert hashes only, never admission or a replacement for current stores.
+    ///
+    /// # Errors
+    /// Refuses invalid/private-file failures, another profile or pending work.
+    pub fn subject_commitments(&self) -> Result<BTreeMap<String, String>, AnchorError> {
+        let state = self.state()?;
+        if state.deployment.schema() != 3 || state.prepared.is_some() {
+            return Err(AnchorError::Unreconciled);
+        }
+        Ok(state.subjects)
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if metadata.permissions().mode() & 0o077 != 0 {
+
+    /// Expected hashes of the exact retained pending transition. Recovery must
+    /// compare actual authenticated store contents before committing it.
+    ///
+    /// # Errors
+    /// Refuses corrupt history, a different pending transition or invalid updates.
+    pub fn pending_subject_commitments(
+        &self,
+        expected: &Prepared,
+    ) -> Result<BTreeMap<String, String>, AnchorError> {
+        let state = self.state()?;
+        if state.deployment.schema() != 3 || state.prepared.as_ref() != Some(expected) {
+            return Err(AnchorError::Unreconciled);
+        }
+        subjects::apply(&state.subjects, &expected.subject_updates).ok_or(AnchorError::Invalid)
+    }
+
+    /// Observation only. A match does not certify native custody, authorize a
+    /// mutation, or attest the caller's current SQL/FDB transaction.
+    ///
+    /// # Errors
+    /// Refuses malformed digests, pending work or a mismatching current value.
+    pub fn check_subject(&self, subject: &str, observed: Option<&str>) -> Result<(), AnchorError> {
+        if !digest(subject) || observed.is_some_and(|value| !digest(value)) {
             return Err(AnchorError::Invalid);
         }
+        let state = self.state()?;
+        if state.deployment.schema() != 3
+            || state.prepared.is_some()
+            || state.subjects.get(subject).map(String::as_str) != observed
+        {
+            return Err(AnchorError::Unreconciled);
+        }
+        Ok(())
     }
-    Ok(())
-}
-fn lock_file(directory: &Path, name: &str) -> Result<File, AnchorError> {
-    let path = directory.join(name);
-    regular(&path)?;
-    OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(path)
-        .map_err(unavailable)
-}
-pub(super) fn options() -> OpenOptions {
-    let mut options = OpenOptions::new();
-    options.write(true).read(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    options
-}
-pub(super) fn sync_directory(path: &Path) -> Result<(), AnchorError> {
-    // Do not claim crash durability on platforms lacking directory fsync.
-    #[cfg(unix)]
-    {
-        File::open(path)
-            .and_then(|file| file.sync_all())
-            .map_err(unavailable)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Err(AnchorError::Unavailable)
-    }
-}
 
-impl AnchorReader {
     /// Read-only history matching an observed store state, including its exact
     /// pending half-commit. Pending facts cannot grant a publication permit.
     pub fn observed_transition(&self, observed: &Checkpoint) -> Result<Prepared, AnchorError> {
@@ -422,7 +422,7 @@ impl AnchorWriter {
             }
             if result == Recovery::BothAfter {
                 self.reader.retain_checkpoint(&prepared)?;
-                state.subjects = super::subjects::apply(&state.subjects, &prepared.subject_updates)
+                state.subjects = subjects::apply(&state.subjects, &prepared.subject_updates)
                     .ok_or(AnchorError::Invalid)?;
                 state.committed = prepared.next.clone();
                 state.committed_effect = Some(prepared);

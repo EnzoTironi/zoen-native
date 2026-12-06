@@ -8,8 +8,34 @@
     clippy::unwrap_used,
     clippy::expect_used
 )]
-use super::state::{digest, Deployment};
+use super::digest::digest;
 use serde::{Deserialize, Serialize};
+
+/// Locators bound to an actual SQL/FDB pairing and certified managed device.
+/// This structure is an observation, never a permission to dispatch or publish.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deployment {
+    pub namespace: String,
+    pub witness: String,
+    pub source: String,
+    pub agent: String,
+    pub device: String,
+}
+impl std::fmt::Debug for Deployment {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Deployment { private pairing redacted }")
+    }
+}
+
+impl Deployment {
+    pub(super) fn valid(&self) -> bool {
+        [&self.namespace, &self.source, &self.agent, &self.device]
+            .into_iter()
+            .all(|value| locator(value))
+            && digest(&self.witness)
+    }
+}
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

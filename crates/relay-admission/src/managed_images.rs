@@ -3,7 +3,9 @@
 //! ledger, a network filesystem protocol, or authority to invoke a provider.
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 mod deployment;
+mod digest;
 mod file;
+mod filesystem;
 mod history;
 mod lock;
 mod operator;
@@ -11,13 +13,13 @@ mod originals;
 mod publish;
 mod state;
 mod subjects;
-pub use deployment::RuntimeDeployment;
+pub use deployment::{Deployment, RuntimeDeployment};
 pub use file::{AnchorReader, AnchorWriter, GenerationGuard};
 pub use operator::{ManagedPrincipal, ManagedRuntime, OperatorConfig, OperatorDevice};
 pub use publish::{
     publish_digest, ConsumePublish, ManagedPublishPermit, PublishCondition, PublishRefusal,
 };
-pub use state::{Checkpoint, Deployment, Prepared, Recovery};
+pub use state::{Checkpoint, Prepared, Recovery};
 pub use subjects::SubjectUpdate;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

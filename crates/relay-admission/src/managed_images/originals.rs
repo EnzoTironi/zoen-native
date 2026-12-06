@@ -8,8 +8,8 @@
     clippy::expect_used
 )]
 use super::{
-    file::{options, regular, sync_directory, unavailable},
-    state::digest,
+    digest::digest,
+    filesystem::{options, regular, sync_directory, unavailable},
     AnchorError, AnchorReader, AnchorWriter,
 };
 use std::{

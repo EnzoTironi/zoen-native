@@ -1,6 +1,6 @@
 //! Immutable historical checkpoint commitments. Later unrelated effects cannot
 //! invalidate an already-consumed publication's exact original commitment.
-use super::file::{options, regular, sync_directory, unavailable};
+use super::filesystem::{options, regular, sync_directory, unavailable};
 use super::{AnchorError, AnchorReader, Checkpoint, Prepared};
 use std::fs::{self, File};
 use std::io::{Read, Write};
