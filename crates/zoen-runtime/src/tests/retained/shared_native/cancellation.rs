@@ -1,5 +1,12 @@
 //! Actual shared stop requests survive crash cuts without claims or refunds.
 use super::*;
+async fn wake_bytes(f: &Fixture, wake: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let execution = &f.world.runtime.execution;
+    let key = execution.root.pack(&("native-wake/1", wake));
+    let tx = execution.transaction().await?;
+    Ok(tx.get(&key, false).await?.ok_or("retained wake")?.to_vec())
+}
+
 pub(super) async fn run() -> TestResult {
     for fault in [0, 94, 95, 96, 97] {
         let mut f = Fixture::with_shared_runtime().await?;
@@ -8,6 +15,7 @@ pub(super) async fn run() -> TestResult {
         let sync = f.sync(false).await?;
         let run = sync.runs.first().ok_or("discovered original")?.clone();
         let before = checkpoint(&f).await?;
+        let original_wake = wake_bytes(&f, &run.wake).await?;
         let holder = if fault == 0 {
             Some(native::testing::retained_reply_holder(&f.world.runtime, &run.run).await?)
         } else {
@@ -107,10 +115,14 @@ pub(super) async fn run() -> TestResult {
         assert_eq!(right?, ModelCancellation::Requested);
         assert_eq!(checkpoint(&f).await?, cp);
 
+        assert!(
+            f.world.runtime.pending_reply_runs(64).await?.is_empty(),
+            "a cancelled run is no longer runnable"
+        );
         assert_eq!(
-            f.world.runtime.pending_reply_runs(64).await?,
-            vec![run.clone()],
-            "request acknowledgement is not terminal queue consumption"
+            wake_bytes(&f, &run.wake).await?,
+            original_wake,
+            "the stop acknowledgement retains the original wake"
         );
         if fault == 95 {
             let key = f.world.runtime.execution.run(&run.run, "cancel");

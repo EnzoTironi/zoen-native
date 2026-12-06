@@ -87,6 +87,9 @@ pub(super) async fn run() -> TestResult {
                 || Box::pin(native_custody()),
             ]
         }
+        Ok(cohort) if cohort == "shared-native-recovery" => {
+            vec![|| Box::pin(retained::shared_native::run())]
+        }
         Ok(cohort) if cohort == "shared-capture" => {
             vec![|| Box::pin(retained::shared_native::capture::run())]
         }
