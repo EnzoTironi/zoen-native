@@ -1,7 +1,7 @@
 //! Continuation recovery validates existing effects; it cannot execute a call.
 use super::{
-    invalid, is_model_name, json, model_name, parse, review, stale, Client, Command,
-    Engine, SiteSnapshot, Value, R, SCHEMA,
+    invalid, is_model_name, json, model_name, parse, review, stale, Client, Command, Engine,
+    SiteSnapshot, Value, R, SCHEMA,
 };
 impl Client {
     pub fn recover_site_tool_results(&self, request: &str, steps_json: &str) -> R<String> {
