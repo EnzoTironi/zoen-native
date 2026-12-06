@@ -16,13 +16,11 @@ Per input it writes into OUT/:
   <slug>.json           metadata: colours (dominant/accent/tint), seed, preset, style version, files
 and, with --manifest, upserts the entry into a manifest.json (same schema as avatars-v1/manifest.json).
 """
-import argparse, json, pathlib, sys, time, zlib
+import argparse, json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from PIL import Image
 import zoen_style as z
-
-def default_seed(slug: str) -> int:
-    return zlib.crc32(slug.encode()) % 10000          # same rule build_set.py used for avatars-v1
+from zoen_assets import default_seed, export_asset
 
 def run_one(src, kind, out, slug=None, seed=None, crop=0.985, preset=z.DEFAULT_PRESET, frames=z.BOIL_FRAMES, tags=()):
     src = pathlib.Path(src)
@@ -30,7 +28,7 @@ def run_one(src, kind, out, slug=None, seed=None, crop=0.985, preset=z.DEFAULT_P
     seed = default_seed(slug) if seed is None else seed
     t = time.time()
     fr, meta = z.stylize(Image.open(src), kind=kind, seed=seed, frames=frames, crop=crop, preset=preset)
-    files = z.export_asset(fr, meta, out, slug)
+    files = export_asset(fr, meta, out, slug)
     entry = {"id": slug, "kind": kind, "tags": list(tags), "files": files,
              "colors": {k: meta[k] for k in ("dominant", "accent", "tint") if k in meta},
              "style": meta["style"], "preset": meta["preset"], "seed": seed, "crop": crop,

@@ -1,23 +1,17 @@
-"""
-zoen_style: turn ANY base image into a Zoen hand-drawn asset (ink line art + watercolour washes on warm paper),
-with a line-boil animation and every export the app needs. Provider-agnostic: the base image is only a source of
-shapes and colours; ink, washes, paper, palette and boil are re-rendered here, so any image model gives the same family look.
-
-    from zoen_style import stylize, export_asset
-    frames, meta = stylize(Image.open("base.webp"), kind="agent", seed=7, crop=0.985)   # preset="v1"
-    files = export_asset(frames, meta, "out/", "agent-fox-traveler")
-
-CLI: see zoen_art.py (single entry point) and README.md.
-Deterministic for a given (image, kind, seed, crop, preset). Pure CPU (numpy/opencv/scipy/scikit-image), ~12 s per asset
-with 3 boil frames at 1024 working resolution on one core.
-"""
+"""Render deterministic Zoen ink-and-wash frames from a base image. See tools/art/README.md."""
 from __future__ import annotations
-import json, subprocess, tempfile, pathlib, colorsys
+import colorsys
 import numpy as np, cv2
 from PIL import Image
 from scipy import ndimage as ndi
 from skimage.morphology import skeletonize, remove_small_objects
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
+
+# Preserve the documented renderer imports for both standalone scripts and package consumers.
+if __package__:
+    from .zoen_assets import BOIL_FPS, dark_variant, export_asset
+else:
+    from zoen_assets import BOIL_FPS, dark_variant, export_asset
 
 STYLE_VERSION = "zoen-ink-wash/1"   # bump when output changes for the same inputs (cache keys depend on it)
 W = 1024                      # working resolution
@@ -25,7 +19,7 @@ INK = np.array([43, 38, 34], np.float32) / 255      # warm sepia-black ink
 PAPER = np.array([243, 237, 225], np.float32) / 255 # warm paper
 # Zoen palette anchors (hue unification targets): mascot green, sage, terracotta, ochre, sky, rose, plum, sand
 PALETTE = ["#7FAF6B", "#A8C3A0", "#D9825B", "#E3B55B", "#8DB7D4", "#E5A4A0", "#9B7FB0", "#D8C3A0", "#6F9FA8"]
-BOIL_FRAMES, BOIL_FPS = 3, 10
+BOIL_FRAMES = 3
 
 @dataclass(frozen=True)
 class Preset:
@@ -365,32 +359,3 @@ def colors(labels, cent, P=PRESETS[DEFAULT_PRESET]):
     h, l, s = colorsys.rgb_to_hls(*dom); tint = colorsys.hls_to_rgb(h, P.tint_l, min(P.tint_s_max, s + P.tint_s_add))
     tohex = lambda c: "#%02X%02X%02X" % tuple(int(round(x * 255)) for x in c)
     return {"dominant": tohex(dom), "accent": tohex(acc), "tint": tohex(tint)}
-
-def dark_variant(im: Image.Image):
-    """Dark-mode still: paper dimmed to a warm stone so the disc doesn't glare on black."""
-    a = np.asarray(im).astype(np.float32) / 255
-    a = a * np.array([0.86, 0.84, 0.80], np.float32)
-    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
-
-def export_asset(frames, meta, outdir, slug, anim_size=384, still_sizes=(1024, 512)):
-    """Writes: <slug>.png (1024), <slug>@512.png, <slug>-dark@512.png, <slug>.webp (animated), <slug>.apng, <slug>.mp4"""
-    d = pathlib.Path(outdir); d.mkdir(parents=True, exist_ok=True)
-    files = {}
-    for s in still_sizes:
-        n = f"{slug}.png" if s == 1024 else f"{slug}@{s}.png"
-        frames[0].resize((s, s), Image.LANCZOS).save(d / n, optimize=True); files[f"still{s}"] = n
-    n = f"{slug}-dark@512.png"; dark_variant(frames[0].resize((512, 512), Image.LANCZOS)).save(d / n, optimize=True); files["stillDark512"] = n
-    small = [f.resize((anim_size, anim_size), Image.LANCZOS) for f in frames]
-    dur = int(1000 / BOIL_FPS)
-    n = f"{slug}.webp"; small[0].save(d / n, save_all=True, append_images=small[1:], duration=dur, loop=0, quality=78, method=6); files["animWebP"] = n
-    q = [f.quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for f in [x.resize((256, 256), Image.LANCZOS) for x in frames]]
-    n = f"{slug}.apng"; q[0].save(d / n, save_all=True, append_images=q[1:], duration=dur, loop=0, format="PNG", optimize=True); files["animAPNG256"] = n
-    with tempfile.TemporaryDirectory() as td:
-        for i, f in enumerate(small): f.save(f"{td}/f{i}.png")
-        n = f"{slug}.mp4"
-        # 3 drawn frames, 4 cycles = 1.2 s seamless loop; player loops it
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "3", "-framerate", str(BOIL_FPS), "-i", f"{td}/f%d.png",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24", "-preset", "slow", "-r", "30", "-movflags", "+faststart",
-                        "-an", str(d / n)], check=True)
-        files["animMP4"] = n
-    return files
