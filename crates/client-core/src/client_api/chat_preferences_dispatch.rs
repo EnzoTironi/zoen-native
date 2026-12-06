@@ -1,37 +1,7 @@
 //! Canonical chat-preference operations; old boolean callers remain compatible.
+use super::chat_preferences_command::{ChatMuteInput, ChatMutedInput, ChatPrefsInput};
 use super::{encode, invalid, Client, Command, CoreError};
-use serde::Deserialize;
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "client-types", derive(ts_rs::TS))]
-pub(super) struct ChatPrefsInput {
-    space_id: String,
-    pinned: bool,
-    archived: bool,
-    muted: bool,
-    #[serde(default)]
-    #[cfg_attr(feature = "client-types", ts(optional))]
-    preserve_mute: Option<bool>,
-}
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "client-types", derive(ts_rs::TS))]
-pub(super) struct ChatMuteInput {
-    space_id: String,
-    mode: crate::ChatMuteMode,
-    expected_muted_until_ms: Option<String>,
-    expected_identity_id: String,
-    expected_device_id: String,
-}
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "client-types", derive(ts_rs::TS))]
-pub(super) struct ChatMutedInput {
-    space_id: String,
-    muted: bool,
-    expected_identity_id: String,
-    expected_device_id: String,
-}
+
 impl Client {
     pub(super) fn dispatch_chat_preferences(&self, command: Command) -> Result<String, CoreError> {
         use Command::{ChatLayout, SetChatMute, SetChatMuted, SetChatPrefs};
