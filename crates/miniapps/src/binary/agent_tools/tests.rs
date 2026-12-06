@@ -194,3 +194,17 @@ fn rich_word_range_tools_bind_exact_styles_and_reject_ambiguous_commands() -> Re
     assert!(command("gridcraft_cell_set", &edit).is_err());
     Ok(())
 }
+
+#[test]
+fn tool_json_exports_keep_reviewed_argument_bytes() {
+    let input: Value =
+        serde_json::from_str(r#"{"z":[{"z":null,"a":"Café 🌙"},[3,2]],"a":1.0}"#).unwrap();
+    let original = input.to_string();
+    let expected = r#"{"a":1.0,"z":[{"a":"Café 🌙","z":null},[3,2]]}"#;
+    assert_eq!(canonical_json(&input).unwrap(), expected);
+    assert_eq!(
+        deckcraft::agent_tools::canonical_json(&input).unwrap(),
+        expected
+    );
+    assert_eq!(input.to_string(), original);
+}

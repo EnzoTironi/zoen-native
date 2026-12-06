@@ -160,7 +160,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
     title(&args, format)?;
-    if agent_tools::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
+    if types::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
         return Err(invalid());
     }
     let ask: Value = serde_json::from_str(&p.continuation_json).map_err(|_| invalid())?;

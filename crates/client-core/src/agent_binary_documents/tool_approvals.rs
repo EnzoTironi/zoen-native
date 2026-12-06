@@ -100,7 +100,7 @@ fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         return Err(malformed());
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| malformed())?;
-    if agent_tools::canonical_json(&args).map_err(|_| malformed())? != p.arguments_json
+    if types::canonical_json(&args).map_err(|_| malformed())? != p.arguments_json
         || args["artifactId"].as_str() != Some(p.artifact.as_str())
     {
         return Err(malformed());

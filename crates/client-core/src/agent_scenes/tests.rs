@@ -24,7 +24,7 @@ fn proposal() -> ToolProposal {
         version: 1,
         sha256: "11".repeat(32),
         canonical_tool: "replace_scene".into(),
-        arguments_json: miniapps::deckcraft::agent_tools::canonical_json(&args).unwrap(),
+        arguments_json: types::canonical_json(&args).unwrap(),
         worker_binding: tools::executor_binding(),
         engine_revision: tools::REVISION.into(),
         continuation_json: ask.to_string(),

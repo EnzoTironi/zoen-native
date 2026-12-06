@@ -220,7 +220,7 @@ fn pre_fix_portuguese_signed_request_survives_english_refold_and_exact_approval_
     let args = serde_json::to_value(&command).unwrap();
     let proposal = request.tool_proposal.as_mut().unwrap();
     proposal.sha256 = command.prefix_sha256.clone();
-    proposal.arguments_json = miniapps::deckcraft::agent_tools::canonical_json(&args).unwrap();
+    proposal.arguments_json = types::canonical_json(&args).unwrap();
     let mut continuation: Value = serde_json::from_str(&proposal.continuation_json).unwrap();
     continuation["call"]["arguments"] = args;
     proposal.continuation_json = continuation.to_string();

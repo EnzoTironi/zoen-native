@@ -14,8 +14,7 @@ fn invalid_review(reason: &str) -> CoreError {
 }
 fn creation_artifact(space: &str, args: &Value) -> R<String> {
     let canonical =
-        miniapps::deckcraft::agent_tools::canonical_json(&json!([REVISION, space, args]))
-            .map_err(|_| invalid())?;
+        types::canonical_json(&json!([REVISION, space, args])).map_err(|_| invalid())?;
     Ok(format!("future_site_{}", sha(canonical.as_bytes())))
 }
 pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
@@ -35,9 +34,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         return Err(invalid_review("proposal capacity or executor binding"));
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
-    if miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
-        != p.arguments_json
-    {
+    if types::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
         return Err(invalid_review("noncanonical arguments"));
     }
     let command = parse(&p.canonical_tool, &args)?;
@@ -89,7 +86,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
 }
 pub(super) fn intent(p: &ToolProposal) -> R<String> {
     let (ask, _) = parsed(p)?;
-    let canonical = miniapps::deckcraft::agent_tools::canonical_json(&json!([
+    let canonical = types::canonical_json(&json!([
         REVISION,
         &ask["envelope"],
         &p.source,
@@ -221,8 +218,7 @@ impl Client {
             version,
             sha256: hash,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::deckcraft::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: REVISION.into(),
             continuation_json: input.continuation_json,

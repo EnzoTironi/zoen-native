@@ -70,7 +70,7 @@ fn digest(value: &str) -> bool {
             .all(|v| v.is_ascii_digit() || (b'a'..=b'f').contains(&v))
 }
 fn canonical(value: &Value) -> R<String> {
-    miniapps::deckcraft::agent_tools::canonical_json(value).map_err(|_| invalid())
+    types::canonical_json(value).map_err(|_| invalid())
 }
 
 impl ImageTaskInput {

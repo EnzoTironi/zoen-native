@@ -130,6 +130,17 @@ pub struct AgentRequest {
     pub tool_proposal: Option<Box<ToolProposal>>,
 }
 
+/// Compact JSON with recursively sorted object keys, independent of `serde_json`'s
+/// map feature. Arrays, scalar values and the caller's frozen input are preserved.
+///
+/// # Errors
+/// Returns the JSON encoder error if encoding the sorted value fails.
+pub fn canonical_json(value: &serde_json::Value) -> serde_json::Result<String> {
+    let mut sorted = value.clone();
+    sorted.sort_all_objects();
+    serde_json::to_string(&sorted)
+}
+
 /// Inert continuation bound to one existing signed request. Only native core can
 /// turn an exact owner resolution into present execution authority.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

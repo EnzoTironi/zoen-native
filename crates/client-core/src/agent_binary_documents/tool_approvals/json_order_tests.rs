@@ -155,7 +155,7 @@ fn recursive_canonical_json_preserves_nested_arrays_numbers_unicode_and_input() 
     .unwrap();
     let original = input.clone();
     assert_eq!(
-        agent_tools::canonical_json(&input).unwrap(),
+        types::canonical_json(&input).unwrap(),
         r#"{"a":{"a":-2,"b":true,"z":1.0},"z":[{"a":"Café 🌙","z":null},[3,2,1]]}"#
     );
     assert_eq!(input, original);

@@ -41,9 +41,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         return Err(invalid());
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
-    if miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
-        != p.arguments_json
-    {
+    if types::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
         return Err(invalid());
     }
     let command = tools::parse(&p.canonical_tool, &args).map_err(|_| invalid())?;
@@ -199,8 +197,7 @@ impl Client {
             version: current.version,
             sha256: current.prefix_sha256,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::deckcraft::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: tools::REVISION.into(),
             continuation_json: input.continuation_json,

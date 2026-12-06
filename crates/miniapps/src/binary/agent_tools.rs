@@ -8,8 +8,9 @@ mod gridcraft_tools;
 #[path = "../wordcraft/agent_tools.rs"]
 mod wordcraft_tools;
 use crate::binary::tool_alias;
-pub use deckcraft::agent_tools::{canonical_json, Definition, ParsedCommand};
+pub use deckcraft::agent_tools::{Definition, ParsedCommand};
 use serde_json::Value;
+pub use types::canonical_json;
 
 pub fn format(tool: &str) -> Option<Format> {
     if deckcraft::agent_tools::recognizes(tool) {

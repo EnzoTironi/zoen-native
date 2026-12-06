@@ -39,7 +39,7 @@ impl Client {
             version: 1,
             sha256: sha(format.seed()),
             canonical_tool: input.canonical_tool,
-            arguments_json: agent_tools::canonical_json(&input.arguments).map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: format.revision().into(),
             continuation_json: input.continuation_json,

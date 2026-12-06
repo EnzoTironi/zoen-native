@@ -89,8 +89,7 @@ impl Engine {
             artifact: String::new(),
             version: 0,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::binary::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: REVISION.into(),
             continuation_json: input.continuation_json,

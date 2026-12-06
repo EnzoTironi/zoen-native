@@ -1,6 +1,6 @@
 //! Artifact-scoped PDF intents. No file paths, arbitrary commands or authority.
 use super::action::Operation;
-use crate::deckcraft::agent_tools::{canonical_json, Definition, ParsedCommand};
+use crate::deckcraft::agent_tools::{Definition, ParsedCommand};
 use serde_json::{json, Value};
 #[must_use]
 pub fn recognizes(tool: &str) -> bool {
@@ -84,7 +84,7 @@ fn bounded(action: &Operation) -> bool {
 /// The actual pinned engine independently validates complete PDF semantics.
 pub fn command(tool: &str, value: &Value) -> Result<ParsedCommand, String> {
     if !recognizes(tool)
-        || canonical_json(value)
+        || types::canonical_json(value)
             .map_err(|_| "Invalid PDF arguments")?
             .len()
             > 32 * 1024
