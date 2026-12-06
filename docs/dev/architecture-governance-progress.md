@@ -33,6 +33,13 @@ The [source map](architecture-governance-map.md) traces product ownership. This 
 | Retained model attempt | The attempt binding owns its serialized fields and digest. The chat evidence codec owns the captured result. | `48d9527f2`. Three codec cases and 17 PostgreSQL/FDB recovery scenarios passed on both versions, including the largest captured responses and revocation. |
 | Checkpoint files | Filesystem operations and locks share one error boundary. The state validates transitions and the subject rules compute their commitments. | `3e5a13e04`. All 56 local unit tests passed before and after. Twelve files compared byte for byte for prepared, committed and initial states under schemas 2 and 3. The fork-inheritance case is Linux-only. |
 | Tool approval sources | Approvals share a message preimage and continuation bound across seven feature families. Visibility and operation-specific authorization stay with the caller. | `af3909f47`. The 138 original tests and the new byte vector passed. All 26 host continuation/round-limit tests passed. |
+| Encrypted recovery records | Eleven record formats use one envelope for the historical prefix, authenticated domain, encoding and bounds. Each operation still owns its payload, transaction and authorization checks. | `86c5741da`. All 83 named PostgreSQL/FDB/HTTP cases matched before and after across recovery, association, financial acknowledgments, receipts and terminal responses. The claim race used a 32 MiB test-runner stack. All 23 runtime unit tests and 116 admission tests passed. |
+
+## Verification across batches
+
+The pinned toolchain passed workspace formatting and Clippy with warnings denied for all targets. The Expo client passed all 3,633 checks with Xcode selected, including the UIKit case. All 1,455 client-core tests passed from a preserved copy of the compiled test executable. One earlier concurrent run lost its executable to target cleanup before the pickup test could relaunch it. That test also passed five isolated repetitions. The CI path-selection suites passed 76 repository and 24 Expo cases. These runs exercised local tools. The hosted workflows and physical-device journeys have separate qualification.
+
+The local native builds produced an iOS simulator XCFramework and Android libraries for both arm64-v8a and x86_64. The Android verifier checked source and generated ABI agreement for both libraries. The final Swift probe opened a fresh SQLite database through the generated native binding. Its loaded library was checked against the native build receipt before the comparison. The catalog, column descriptions and foreign keys matched the baseline. Applying the same migrations in a fresh PostgreSQL cluster also reproduced the original catalog.
 
 ## Persistence checks
 
