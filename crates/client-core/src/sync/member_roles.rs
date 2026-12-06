@@ -1,6 +1,6 @@
 //! Derived role reviews over the existing membership context and signed outbox.
-use super::member_controls::{changed, role_name};
-use super::{CoreError, Engine, Role, R};
+use super::{CoreError, Role, R};
+use crate::dto::member_role_name;
 use crate::{MemberActionState, MemberRoleOption, SpaceMemberContext};
 use sha2::{Digest, Sha256};
 
@@ -33,7 +33,7 @@ pub(super) fn options(
                 && projected_actor.is_some_and(|actor| actor.can_assign(projected_target, *desired))
         })
         .map(|desired| {
-            let role = role_name(desired);
+            let role = member_role_name(desired);
             let bytes = serde_json::to_vec(&(
                 "zoen-member-role-review/1",
                 &context.identity_id,
@@ -52,35 +52,4 @@ pub(super) fn options(
             })
         })
         .collect()
-}
-
-impl Engine {
-    /// Role and current account/device/member cuts are rechecked under one lock.
-    /// Neither a queued projection nor an old exact response is a new assignment.
-    pub(crate) fn set_member_role_reviewed(
-        &mut self,
-        space: &str,
-        member: &str,
-        identity: &str,
-        device: &str,
-        revision: &str,
-        role: &str,
-    ) -> R<SpaceMemberContext> {
-        let current = self.space_member_context(space, member, identity, device)?;
-        if !current
-            .role_options
-            .iter()
-            .any(|choice| choice.role == role && choice.revision == revision)
-        {
-            return Err(changed());
-        }
-        let desired = match role {
-            "member" => Role::Member,
-            "reader" => Role::Reader,
-            "admin" => Role::Admin,
-            _ => return Err(changed()),
-        };
-        self.add_member(space, member, desired)?;
-        self.space_member_context(space, member, identity, device)
-    }
 }

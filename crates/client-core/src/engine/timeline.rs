@@ -2,8 +2,8 @@
 use super::{
     new_id, not_found, now_ms, reason_label, t, tr, ActionClass, CoreError, Decision, Engine,
     Entry, EntryBody, EventBody, IdentityKind, ItemContent, ItemId, ItemKind, MemberRoleDto,
-    Persona, Privacy, PrivacyDto, ReqStatus, Role, SpaceKind, SpaceKindDto, SpaceSummary,
-    TimelineEntry, R,
+    Persona, Privacy, PrivacyDto, ReqStatus, SpaceKind, SpaceKindDto, SpaceSummary, TimelineEntry,
+    R,
 };
 
 impl Engine {
@@ -145,13 +145,7 @@ impl Engine {
             .iter()
             .map(|(identity, role)| MemberRoleDto {
                 identity_id: identity.clone(),
-                role: match role {
-                    Role::Owner => "owner",
-                    Role::Admin => "admin",
-                    Role::Member => "member",
-                    Role::Reader => "reader",
-                }
-                .into(),
+                role: crate::dto::member_role_name(*role),
             })
             .collect())
     }

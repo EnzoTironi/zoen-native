@@ -1,5 +1,16 @@
 //! Owner-bound disposable views of the existing signed membership projection.
 use super::Persona;
+use types::Role;
+
+pub(crate) fn member_role_name(role: Role) -> String {
+    match role {
+        Role::Owner => "owner",
+        Role::Admin => "admin",
+        Role::Member => "member",
+        Role::Reader => "reader",
+    }
+    .into()
+}
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "client-types", derive(ts_rs::TS))]
