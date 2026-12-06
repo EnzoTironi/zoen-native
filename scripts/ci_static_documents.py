@@ -38,7 +38,7 @@ READERS = {
     "scripts/test-acceptance.py": "80871289a2b8583b6952fe5f39cd45ed6157f9b87e5c31283e6ff0349bd675ed",
     # This agent fixture writes visual-review.json under its private test root.
     "crates/zoen-cli/src/agent/scene_tool_tests/visual_review.rs": "cd5dd86aed8c53fd9844b6f62548866620a9a0bc3d1c1e3cfc6028ec9772da46",
-    "scripts/expo-web-e2e.mjs": "69a98ebec7444d110eb581a0857fe2b626fbf9ae330f517391e88510314d5eb3",
+    "scripts/expo-web-e2e.mjs": "52f56266fb00a496dc4db8b15e7349f52c7daa929761c94c63fbe1860fcf2968",
 }
 CORPUS = "crates/zoen-cli/tests/journey_files.rs"
 CORPUS_HASH = "28ac64c7f3550871e36f23664122dd885281711b82fd07c0c21d3862c6d09c83"

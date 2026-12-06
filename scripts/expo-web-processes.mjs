@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -57,4 +58,21 @@ export function createJourneyProcesses(root) {
   }
 
   return { children, processes, start, stop };
+}
+
+async function freePort() {
+  const server = createServer();
+  await new Promise((accept, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", accept);
+  });
+  const port = server.address().port;
+  await new Promise((accept, reject) =>
+    server.close((error) => (error ? reject(error) : accept())),
+  );
+  return port;
+}
+
+export function wranglerPorts() {
+  return Promise.all([freePort(), freePort()]);
 }

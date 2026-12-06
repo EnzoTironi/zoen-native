@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // Real Expo export + Cloudflare Pages + Rust CLI peers. No IDB injection or auth mocks.
 import assert from "node:assert/strict";
-import { createJourneyProcesses } from "./expo-web-processes.mjs";
+import { createJourneyProcesses, wranglerPorts } from "./expo-web-processes.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -113,18 +112,6 @@ async function watcher(home) {
   }, "peer did not finish canonical sync");
   return process;
 }
-async function freePort() {
-  const server = createServer();
-  await new Promise((accept, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", accept);
-  });
-  const port = server.address().port;
-  await new Promise((accept, reject) =>
-    server.close((error) => (error ? reject(error) : accept())),
-  );
-  return port;
-}
 async function expectMessage(author, text, timeout = 90_000, messageId) {
   // A hidden conversation preview can repeat the text. Require its exact author
   // and the real interactive message bubble, then the visible body inside it.
@@ -159,7 +146,7 @@ try {
   const health = await fetch(new URL("/healthz", relay), { signal: AbortSignal.timeout(5000) });
   assert.ok(health.ok, "loopback acceptance relay is not healthy");
   await health.arrayBuffer();
-  const [port, inspector] = await Promise.all([freePort(), freePort()]);
+  const [port, inspector] = await wranglerPorts();
   const pages = start(
     process.execPath,
     [

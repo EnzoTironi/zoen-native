@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Actual Expo export in Pages or Workers. HTTP only; no browser or relay required.
+import { wranglerPorts } from "./expo-web-processes.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,18 +11,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { inspectExpoWebArtifact } from "./expo-web-artifact.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-async function freePort() {
-  const server = createServer();
-  await new Promise((accept, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", accept);
-  });
-  const port = server.address().port;
-  await new Promise((accept, reject) =>
-    server.close((error) => (error ? reject(error) : accept())),
-  );
-  return port;
-}
 export async function verifyExpoWebHosting(origin, directory, runtime = "pages") {
   const index = await readFile(join(directory, "index.html"), "utf8");
   const results = [];
@@ -91,7 +79,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const work = await mkdtemp(join(tmpdir(), "zoen-expo-hosting-"));
   let child, done;
   try {
-    const [port, inspector] = await Promise.all([freePort(), freePort()]);
+    const [port, inspector] = await wranglerPorts();
     const tools = resolve(process.env.ZOEN_E2E_TOOLS ?? join(root, "scripts/expo-web-tests"));
     const cli = process.env.WRANGLER_CLI ?? join(tools, "node_modules/wrangler/bin/wrangler.js");
     const config = join(work, "wrangler.json");
