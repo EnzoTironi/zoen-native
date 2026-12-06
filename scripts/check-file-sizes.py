@@ -26,15 +26,12 @@ def main():
         if stage != b"0":
             raise ValueError("Resolve unmerged index entries before auditing file sizes")
         path = os.fsdecode(path_bytes)
-        if mode in (b"100644", b"100755") and not policy["exempt"](path, oid):
+        if policy["maintained_blob"](mode, path, oid):
             candidates.append((path, oid))
-    sizes = policy["object_sizes"](candidates)
-    violations = []
-    for path, oid in candidates:
-        size = sizes[oid]
-        if size > policy["MAX_BYTES"] and not policy["is_binary"](oid):
-            violations.append({"path": path, "bytes": size, "tokens": size / 4,
-                               "blob": oid.decode("ascii")})
+    violations = [
+        {"path": path, "bytes": size, "tokens": size / 4, "blob": oid.decode("ascii")}
+        for path, oid, size in policy["oversized_text_blobs"](candidates)
+    ]
     violations.sort(key=lambda row: (-row["bytes"], row["path"]))
     report = {"maxBytes": policy["MAX_BYTES"], "tokenEstimate": "bytes / 4",
               "scope": "all maintained tracked index blobs",

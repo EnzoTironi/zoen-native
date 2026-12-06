@@ -86,6 +86,11 @@ def exempt(path, oid=None):
     )
 
 
+def maintained_blob(mode, path, oid):
+    # Symlinks contain link text, not the target file; submodules aren't files.
+    return mode in (b"100644", b"100755") and not exempt(path, oid)
+
+
 def staged_candidates():
     return diff_candidates(("--cached",))
 
@@ -102,8 +107,7 @@ def diff_candidates(revisions):
         if len(header) != 5 or not header[0].startswith(b":"):
             raise ValueError("Cannot parse staged file metadata")
         path = os.fsdecode(fields[index + 1])
-        # Symlinks contain link text, not the target file; submodules aren't files.
-        if header[1] in (b"100644", b"100755") and not exempt(path, header[3]):
+        if maintained_blob(header[1], path, header[3]):
             candidates.append((path, header[3]))
     return candidates
 
@@ -143,13 +147,17 @@ def is_binary(oid):
     return b"\0" in prefix
 
 
+def oversized_text_blobs(candidates):
+    sizes = object_sizes(candidates)
+    return [
+        (path, oid, sizes[oid]) for path, oid in candidates
+        if sizes[oid] > MAX_BYTES and not is_binary(oid)
+    ]
+
+
 def check_candidates(candidates):
     try:
-        sizes = object_sizes(candidates)
-        violations = [
-            (path, sizes[oid]) for path, oid in candidates
-            if sizes[oid] > MAX_BYTES and not is_binary(oid)
-        ]
+        violations = oversized_text_blobs(candidates)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print("pre-commit: unable to check staged file sizes: " + str(error), file=sys.stderr)
         return 1
@@ -159,7 +167,7 @@ def check_candidates(candidates):
         "\nCommit blocked: staged authored files must be <= 5,000 tokens "
         "(20,000 bytes; tokens = bytes / 4).", file=sys.stderr,
     )
-    for path, size in violations:
+    for path, _, size in violations:
         print("  {}: {:,} bytes = {:,.2f} tokens".format(ascii(path), size, size / 4),
               file=sys.stderr)
     print(
