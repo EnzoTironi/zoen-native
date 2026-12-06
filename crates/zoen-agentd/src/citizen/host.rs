@@ -4,7 +4,7 @@
 //! The host never holds the owner's keys. Creating an agent produces an [`AgentSpec`] the
 //! owner's own device approves and signs (ADR 0049); only the owner's requests count.
 
-use super::profile::{AgentKind, Avatar, CitizenRecord, Definition, ModelTier};
+use super::profile::{AgentKind, AgentSpec, CitizenRecord, Definition, ModelTier};
 use async_trait::async_trait;
 use gate::{Check, Gate, Outcome, Point};
 use serde::{Deserialize, Serialize};
@@ -38,23 +38,6 @@ pub struct TurnContext<'a> {
     pub device: &'a str,
     pub owner: &'a str,
     pub definition: &'a Definition,
-}
-
-/// A new agent, as the Creator proposes it. Only the owner's device turns it into a
-/// citizen ([`super::approve_agent`]).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct AgentSpec {
-    pub name: String,
-    pub handle: String,
-    pub glyph: String,
-    pub tint_hex: String,
-    pub definition: Definition,
-}
-
-impl AgentSpec {
-    pub fn avatar(&self) -> Avatar {
-        Avatar::hand_drawn(self.tint_hex.clone(), self.glyph.clone())
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
