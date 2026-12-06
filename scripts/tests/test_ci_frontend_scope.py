@@ -23,7 +23,7 @@ class FrontendScopeTests(FrontendRepositoryFixture):
         self.assertFalse(result["run_rust"], result)
 
     def test_mixed_native_generated_config_and_unknown_inputs_keep_rust(self):
-        for path in ("Cargo.toml", "Cargo.lock", "crates/fixture/src/lib.rs", "build.rs",
+        for path in ("Cargo.toml", "Cargo.lock", "scripts/rust-version", "scripts/ci-install-rust.sh", "crates/fixture/src/lib.rs", "build.rs",
                      "scripts/dev.mjs", ".github/workflows/ci.yml", "devtools/input.ts",
                      "apps/zoen/app.config.ts", "apps/zoen/package.json", "apps/zoen/tsconfig.json",
                      "apps/zoen/modules/native.swift", "apps/zoen/src/core/generated/Command.ts",

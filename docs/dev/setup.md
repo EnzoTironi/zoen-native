@@ -29,10 +29,15 @@ another source revision.
 ## Rust and backend journeys
 
 ```sh
-rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
-export RUSTUP_TOOLCHAIN=1.99.1
+RUSTUP_TOOLCHAIN=$(cat "$(git rev-parse --show-toplevel)/scripts/rust-version")
+export RUSTUP_TOOLCHAIN
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
 cargo fmt --all --check
 ```
+
+The CI installer reads `scripts/rust-version` and sets the default compiler on its runner.
+The commands above select that compiler for the current shell. The Fly relay and
+local proof Dockerfiles select their Bookworm build images before copying the source tree.
 
 Run `scripts/dev-stack.sh` in a separate terminal. For the production-like local
 composition, use [infra/local](../../infra/local/README.md). Current CI provisions

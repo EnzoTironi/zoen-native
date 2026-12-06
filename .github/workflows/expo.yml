@@ -13,6 +13,8 @@ on:
         'crates/**',
         'Cargo.toml',
         'Cargo.lock',
+        'scripts/rust-version',
+        'scripts/ci-install-rust.sh',
         'scripts/build-expo-*.mjs',
         'scripts/expo-artifact-scope.py',
         'scripts/expo_artifact_dependencies.py',
@@ -51,6 +53,8 @@ on:
         'crates/**',
         'Cargo.toml',
         'Cargo.lock',
+        'scripts/rust-version',
+        'scripts/ci-install-rust.sh',
         'scripts/build-expo-*.mjs',
         'scripts/expo-artifact-scope.py',
         'scripts/expo_artifact_dependencies.py',
@@ -101,8 +105,7 @@ jobs:
           persist-credentials: false
       - name: Cargo metadata toolchain (no compilation)
         run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup default 1.99.1
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh"
       - name: Conservative artifact-scope regressions
         run: python3 -m unittest discover -s scripts/tests -p 'test_expo_artifact_scope*.py'
       - name: Select existing Expo jobs from immutable inputs
@@ -152,8 +155,7 @@ jobs:
         run: |
           python3 scripts/test-install-android-sdk.py
           python3 scripts/install-android-sdk.py --logs "$RUNNER_TEMP/android-sdk-install"
-          rustup toolchain install 1.99.1 --profile minimal --target aarch64-linux-android,x86_64-linux-android
-          rustup default 1.99.1
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh" --target aarch64-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         if: env.ZOEN_ANDROID_FULL == 'true'
         with:
@@ -307,8 +309,7 @@ jobs:
           cache-dependency-path: apps/zoen/package-lock.json
       - name: Rust toolchain
         run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup default 1.99.1
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh"
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           key: expo-client-contract
@@ -350,8 +351,7 @@ jobs:
             scripts/expo-web-tests/package-lock.json
       - name: Rust and WASM toolchains
         run: |
-          rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview --target wasm32-unknown-unknown
-          rustup default 1.99.1
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh" --component llvm-tools-preview --target wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           key: expo-release-web-acceptance

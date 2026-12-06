@@ -19,7 +19,6 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
-  RUST_TOOLCHAIN: '1.99.1'
   ZOEN_TEST_PG: postgres://zoen@127.0.0.1:5432/postgres
 
 jobs:
@@ -113,8 +112,7 @@ jobs:
       # These remain mandatory even when the verified frontend lane skips Rust.
       - name: Toolchain for bounded source/entrypoint guard fixtures
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh"
 
       - name: Shared Cargo source qualification guard
         run: python3 -m unittest discover -s scripts/tests -p 'test_cargo*.py' -v
@@ -202,8 +200,7 @@ jobs:
 
       - name: Toolchain
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
-          rustup default "$RUST_TOOLCHAIN"
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh" --component clippy,rustfmt
           # The WASM tier's journey builds its tools as WASI p2 components (ADR 0028 T0).
           rustup target add wasm32-wasip2
 
@@ -319,8 +316,7 @@ jobs:
 
       - name: Toolchain
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          "$GITHUB_WORKSPACE/scripts/ci-install-rust.sh"
           rustup target add wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2

@@ -45,8 +45,10 @@ FRONTEND_CONTRACTS = {
     "crates/zoen-agentd/src/citizen/codex.rs": "4d5e32fb4677abf8e2429b7a8867c50ca7e9998dc2d073dc8e0d6e4f9def41df",
     "crates/zoen-relay/src/lib.rs": "eadb4c56405fb0cfe484d251fff592da47aafc0483fcf045d2caa2fd851c8dee",
     "Cargo.toml": "c267a3495ffaee0bc629edfaeb0226aa57578085057d91bebf66b38f0235d92d",
-    ".github/workflows/ci.yml": "7c6a5a25e5c319ee36d98138cf54c85bb1eca75877597b43632b38a13366e419",
-    ".github/workflows/expo.yml": "ef1e1404e180c34f62bd0b9f82aaa7f660860e9fcad1e43a7f96d74240c4ecf7",
+    ".github/workflows/ci.yml": "59a794e66bcb515c7385efaef728df44658077353f11a381b653797964737f81",
+    ".github/workflows/expo.yml": "5392b0c48c04ae2b24fd1c6edad1c8da1e04f9d033e4f245aeccb2e71ba84838",
+    "scripts/rust-version": "562935b632af120c5b6afb7e3be9b46790c417de437b6852fd2a49325db0c3cd",
+    "scripts/ci-install-rust.sh": "263827425dae62bcc7058d5e3e0b530018d5f8d9158848e8bde5c80e08f97463",
     # Android installer and its invoked fixtures are real workflow inputs.
     "scripts/install-android-sdk.py": "aff7527c4fb23ca29e9d9eeace380837e9a23eb20b88d5499e33fd4e30cf1144",
     "scripts/test-install-android-sdk.py": "986a43af641273820ad8d50ca62a1b52e0f64bf70066b836c04dd08da82244cd",
