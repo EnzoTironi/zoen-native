@@ -1,4 +1,8 @@
+import type { CallToolResult } from '@modelcontextprotocol/client';
 import {
+  CANONICAL_SCENE_CHUNK_BYTES,
+  MAX_CANONICAL_SCENE_BYTES,
+  type CanonicalSceneDoc,
   token,
   digest,
   integer,
@@ -10,19 +14,11 @@ import {
   decodeUtf8,
   utf8Length,
 } from './canonical-scene-codec.ts';
-export { hash, encode64, decode64 } from './canonical-scene-codec.ts';
-const encoder = new TextEncoder();
-import type { CallToolResult } from '@modelcontextprotocol/client';
+export { CANONICAL_SCENE_CHUNK_BYTES, MAX_CANONICAL_SCENE_BYTES, hash, encode64, decode64 };
+export type { CanonicalSceneDoc };
 
-export const CANONICAL_SCENE_CHUNK_BYTES = 196_608;
-export const MAX_CANONICAL_SCENE_BYTES = 16 * 1024 * 1024;
-export type CanonicalSceneDoc = Readonly<{
-  item_id: string;
-  version: number;
-  sha256: string;
-  scene_json: string;
-  current_version: number;
-}>;
+const encoder = new TextEncoder();
+
 export type CanonicalScenePhase = 'idle' | 'saving' | 'saved' | 'error' | 'closed';
 export type CanonicalSceneSave = Readonly<{
   item_id: string;
