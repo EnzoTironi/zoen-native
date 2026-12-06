@@ -44,7 +44,7 @@ FRONTEND_CONTRACTS = {
     "miniapps/deckcraft-ui/build-resource-manifest.mjs": "b42a717513b924557cc5bdba395424763469b2813eede6fa1790fd18c3a30b27",
     "crates/zoen-agentd/src/citizen/codex.rs": "4d5e32fb4677abf8e2429b7a8867c50ca7e9998dc2d073dc8e0d6e4f9def41df",
     "crates/zoen-relay/src/lib.rs": "f68b83d7d4240a1b5212627aff5707ab64a5756c1d1375779ecd83adf7bd6dd5",
-    "Cargo.toml": "b8200fbe5cb264916a77af1a5cccb2637d24309ea2b4b3a4524528c211a5dda3",
+    "Cargo.toml": "c267a3495ffaee0bc629edfaeb0226aa57578085057d91bebf66b38f0235d92d",
     ".github/workflows/ci.yml": "7c6a5a25e5c319ee36d98138cf54c85bb1eca75877597b43632b38a13366e419",
     ".github/workflows/expo.yml": "ef1e1404e180c34f62bd0b9f82aaa7f660860e9fcad1e43a7f96d74240c4ecf7",
     # Android installer and its invoked fixtures are real workflow inputs.

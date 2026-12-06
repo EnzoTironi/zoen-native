@@ -74,6 +74,13 @@ documents = { path = "crates/documents" }
 mls = { path = "crates/mls", default-features = false }
 zoen-egress = { path = "crates/zoen-egress" }
 zoen-liveview = { path = "crates/zoen-liveview" }
+client-core = { path = "crates/client-core" }
+zoen-agentd = { path = "crates/zoen-agentd" }
+zoen-guestd = { path = "crates/zoen-guestd" }
+zoen-models = { path = "crates/zoen-models" }
+zoen-relay = { path = "crates/zoen-relay" }
+zoen-runtime = { path = "crates/zoen-runtime" }
+zoen-word-profile = { path = "crates/wordcraft-profile" }
 
 # Backup passwords stretch with Argon2id (64 MiB, ADR 0046): unoptimized it takes seconds.
 [profile.dev.package.argon2]

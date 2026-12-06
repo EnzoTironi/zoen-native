@@ -7,9 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-zoen-agentd = { path = "../zoen-agentd" }
+zoen-agentd.workspace = true
 zoen-egress.workspace = true
-zoen-guestd = { path = "../zoen-guestd" }
+zoen-guestd.workspace = true
 zoen-liveview.workspace = true
 types.workspace = true
 serde.workspace = true

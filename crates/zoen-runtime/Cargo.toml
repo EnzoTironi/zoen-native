@@ -8,13 +8,13 @@ publish.workspace = true
 
 [dependencies]
 gate.workspace = true
-zoen-models = { path = "../zoen-models" }
-zoen-relay = { path = "../zoen-relay" }
-relay-admission = { path = "../relay-admission" }
+zoen-models.workspace = true
+zoen-relay.workspace = true
+relay-admission.workspace = true
 types.workspace = true
 event-log.workspace = true
 protocol.workspace = true
-client-core = { path = "../client-core" }
+client-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
