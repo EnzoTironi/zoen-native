@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { homeCardActions } from '../home/card-actions.ts';
 import type { HomeCardMenuProps } from '../home/menus.types';
 import { createLocalization } from '../i18n/runtime.ts';
+import { common } from '../i18n/catalogs/common.ts';
 import { home } from '../i18n/catalogs/home.ts';
 import { conversationCards } from '../i18n/catalogs/conversation-cards.ts';
 import { miniapps } from '../i18n/catalogs/miniapps.ts';
@@ -18,10 +19,11 @@ const callbacks = [
   ['move-earlier', 'onMoveEarlier'],
   ['move-later', 'onMoveLater'],
   ['history', 'onHistory'],
+  ['details', 'onDetails'],
 ] as const;
 
 test('every optional Home action stays independently reachable, including history with pin', () => {
-  for (let mask = 0; mask < 64; mask++) {
+  for (let mask = 0; mask < 2 ** callbacks.length; mask++) {
     const calls: string[] = [];
     const props: HomeCardMenuProps = { name: 'A very long shared app title', pinned: false };
     const expected: string[] = [];
@@ -107,6 +109,7 @@ test('the same action contract uses real EN/PT catalogs and keeps titles out of 
         'Move earlier',
         'Move later',
         'History',
+        'Details',
       ],
     ],
     [
@@ -118,11 +121,14 @@ test('the same action contract uses real EN/PT catalogs and keeps titles out of 
         'Mover para antes',
         'Mover para depois',
         'Histórico',
+        'Detalhes',
       ],
     ],
   ] as const) {
     const module = { exports: {} as { homeCardActions: typeof homeCardActions } };
-    const localization = createLocalization({ home, conversationCards, miniapps }, [locale]);
+    const localization = createLocalization({ home, conversationCards, miniapps, common }, [
+      locale,
+    ]);
     runInNewContext(compiled.outputFiles[0]!.text, {
       module,
       exports: module.exports,
