@@ -7,18 +7,7 @@ impl ManagedRuntime {
         runtime: &RuntimeAuthority,
         prepared: &Prepared,
     ) -> Result<(), RuntimeError> {
-        let encoded = prepared
-            .intent
-            .as_deref()
-            .and_then(|v| v.strip_prefix(PREFIX))
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        let bytes = STANDARD
-            .decode(encoded)
-            .map_err(|_| RuntimeError::InvalidBinding)?;
-        let intent: Intent = runtime.custody.open("runtime-dispatch/1", None, &bytes)?;
+        let intent: Intent = FORMAT.open(&runtime.custody, prepared)?;
         let pointer = intent.pointer()?;
         if prepared.retirement
             || prepared.effect_digest != intent.effect()?

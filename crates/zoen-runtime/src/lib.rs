@@ -15,6 +15,7 @@ mod finance;
 mod image_host;
 mod image_tasks;
 mod managed_images;
+mod retained_intent;
 pub use image_host::{
     ImageHostConfig, ImageHostProgress, ImageRuntimeHost, OwnerPolicyInstallation,
 };

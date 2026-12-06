@@ -12,7 +12,9 @@ use foundationdb::{RangeOption, Transaction};
 pub(crate) use recovery::recover_shared_native;
 use relay_admission::managed_images::{Prepared, Recovery, SubjectUpdate};
 
-const PREFIX: &str = "native_v1_";
+use crate::retained_intent::IntentFormat;
+const FORMAT: IntentFormat<'static> =
+    IntentFormat::new("native_v1_", "runtime-native-maintenance/1");
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,17 +60,12 @@ impl Intent {
             return tool.effect();
         }
         Ok(hash(
-            &serde_json::to_vec(&("runtime-native-maintenance/1", self))
+            &serde_json::to_vec(&(FORMAT.domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
     fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal("runtime-native-maintenance/1", self)?;
-        let encoded = format!("{PREFIX}{}", STANDARD.encode(bytes));
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(encoded)
+        FORMAT.seal(&runtime.custody, self)
     }
     fn updates(&self) -> Result<Vec<SubjectUpdate>, RuntimeError> {
         let mut updates = vec![SubjectUpdate {
@@ -140,18 +137,7 @@ fn root_digest(root: &Root) -> Result<String, RuntimeError> {
     ))
 }
 fn open_intent(custody: &Custody, prepared: &Prepared) -> Result<Intent, RuntimeError> {
-    let encoded = prepared
-        .intent
-        .as_deref()
-        .and_then(|value| value.strip_prefix(PREFIX))
-        .ok_or(RuntimeError::RestoreUnreconciled)?;
-    if encoded.len() > 16_384 {
-        return Err(RuntimeError::EvidenceTooLarge);
-    }
-    let bytes = STANDARD
-        .decode(encoded)
-        .map_err(|_| RuntimeError::InvalidBinding)?;
-    let intent: Intent = custody.open("runtime-native-maintenance/1", None, &bytes)?;
+    let intent: Intent = FORMAT.open(custody, prepared)?;
     if intent.format != 1
         || prepared.retirement
         || prepared.effect_digest != intent.effect()?
@@ -186,10 +172,7 @@ pub(in crate::native) fn tool_transition(
         .matches_original(run, index, bytes, prepared.next.sequence)
 }
 pub(crate) fn shared_intent(prepared: &Prepared) -> bool {
-    prepared
-        .intent
-        .as_ref()
-        .is_some_and(|intent| intent.starts_with(PREFIX))
+    FORMAT.recognizes(prepared)
 }
 pub(crate) async fn shared_commitments(
     runtime: &RuntimeAuthority,

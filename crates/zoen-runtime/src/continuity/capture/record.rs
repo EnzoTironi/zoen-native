@@ -1,6 +1,7 @@
 //! References to original encrypted evidence; no provider or publication right.
 use super::*;
-const PREFIX: &str = "capture_v1_";
+use crate::retained_intent::IntentFormat;
+const FORMAT: IntentFormat<'static> = IntentFormat::new("capture_v1_", "runtime-capture/1");
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Pointer {
@@ -163,34 +164,18 @@ impl Intent {
     }
     pub(super) fn effect(&self) -> Result<String, RuntimeError> {
         Ok(crate::hash(
-            &serde_json::to_vec(&("runtime-capture/1", self))
+            &serde_json::to_vec(&(FORMAT.domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
     pub(super) fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal("runtime-capture/1", self)?;
-        let encoded = format!("{PREFIX}{}", STANDARD.encode(bytes));
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(encoded)
+        FORMAT.seal(&runtime.custody, self)
     }
     pub(super) fn decode(
         runtime: &RuntimeAuthority,
         prepared: &Prepared,
     ) -> Result<Self, RuntimeError> {
-        let encoded = prepared
-            .intent
-            .as_deref()
-            .and_then(|v| v.strip_prefix(PREFIX))
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        let bytes = STANDARD
-            .decode(encoded)
-            .map_err(|_| RuntimeError::InvalidBinding)?;
-        let intent: Self = runtime.custody.open("runtime-capture/1", None, &bytes)?;
+        let intent: Self = FORMAT.open(&runtime.custody, prepared)?;
         if prepared.retirement
             || prepared.effect_digest != intent.effect()?
             || prepared.subject_updates != intent.updates()?
@@ -201,10 +186,7 @@ impl Intent {
     }
 }
 pub(in crate::continuity) fn capture_intent(prepared: &Prepared) -> bool {
-    prepared
-        .intent
-        .as_deref()
-        .is_some_and(|v| v.starts_with(PREFIX))
+    FORMAT.recognizes(prepared)
 }
 
 mod source;

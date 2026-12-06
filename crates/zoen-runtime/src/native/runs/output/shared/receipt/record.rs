@@ -46,36 +46,18 @@ impl Intent {
     }
     pub(super) fn effect(&self) -> Result<String, RuntimeError> {
         Ok(hash(
-            &serde_json::to_vec(&("runtime-native-receipt/1", self))
+            &serde_json::to_vec(&(FORMAT.domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
     pub(super) fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal("runtime-native-receipt/1", self)?;
-        let value = format!("{PREFIX}{}", STANDARD.encode(bytes));
-        if value.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(value)
+        FORMAT.seal(&runtime.custody, self)
     }
     pub(super) fn decode(
         runtime: &RuntimeAuthority,
         prepared: &Prepared,
     ) -> Result<Self, RuntimeError> {
-        let encoded = prepared
-            .intent
-            .as_deref()
-            .and_then(|s| s.strip_prefix(PREFIX))
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        let bytes = STANDARD
-            .decode(encoded)
-            .map_err(|_| RuntimeError::InvalidBinding)?;
-        let value: Self = runtime
-            .custody
-            .open("runtime-native-receipt/1", None, &bytes)?;
+        let value: Self = FORMAT.open(&runtime.custody, prepared)?;
         if prepared.retirement
             || prepared.effect_digest != value.effect()?
             || prepared.subject_updates != value.updates

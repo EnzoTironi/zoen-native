@@ -27,6 +27,11 @@ pub struct Prepared {
     pub intent: Option<String>,
 }
 
+impl Prepared {
+    /// Maximum wire length of the retained recovery intent.
+    pub const MAX_INTENT_BYTES: usize = 16_384;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct State {
@@ -172,7 +177,7 @@ pub(super) fn transition(
         || (!updates.is_empty() && subjects_after.is_none())
         || intent.is_some_and(|value| {
             value.is_empty()
-                || value.len() > 16_384
+                || value.len() > Prepared::MAX_INTENT_BYTES
                 || !value.bytes().all(|byte| {
                     byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=' | b'-' | b'_')
                 })
