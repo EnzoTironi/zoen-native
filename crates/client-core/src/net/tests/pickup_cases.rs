@@ -1,5 +1,17 @@
 use super::*;
 
+impl PickupSigning for Signer {
+    fn check(&self) -> Result<(), String> {
+        Ok(())
+    }
+    fn id(&self) -> Result<String, String> {
+        Ok(Signer::id(self))
+    }
+    fn sign(&self, message: &[u8]) -> Result<String, String> {
+        Ok(Signer::sign(self, message))
+    }
+}
+
 pub(super) async fn pickup_expired_deadline_opens_no_connection(
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

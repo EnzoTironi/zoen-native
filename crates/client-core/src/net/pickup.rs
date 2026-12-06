@@ -5,11 +5,18 @@ use super::{
     StreamExt, CAPABILITIES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 
+/// The mailbox checks the key lease before each attempt and fetch.
+pub(crate) trait PickupSigning {
+    fn check(&self) -> Result<(), String>;
+    fn id(&self) -> Result<String, String>;
+    fn sign(&self, message: &[u8]) -> Result<String, String>;
+}
+
 /// Waits for a link box as a device with no account yet (ADR 0045): it signs in as itself
 /// (its device key as identity, self-certified), which lets it fetch and nothing else.
 pub(crate) async fn fetch_link_box(
     relay_url: &str,
-    key: &impl crate::link_pickup::PickupSigning,
+    key: &impl PickupSigning,
     id: &str,
     deadline: tokio::time::Instant,
 ) -> Result<Vec<u8>, String> {
@@ -42,7 +49,7 @@ pub(crate) async fn fetch_link_box(
 
 pub(super) async fn fetch_link_attempt(
     relay_url: &str,
-    key: &impl crate::link_pickup::PickupSigning,
+    key: &impl PickupSigning,
     id: &str,
 ) -> Result<Vec<u8>, PickupError> {
     key.check().map_err(PickupError::Fatal)?;
