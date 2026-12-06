@@ -1,54 +1,17 @@
 use super::{
-    admission::unused_id, block_position, budget, error, find, initialize_block, line, line_hash,
-    BlockKind, ExpectedLine, LoroMap, LoroText, LoroValue, Node, Page, PlanCommand, PlanError,
-    PlanLine, Result,
+    admission::unused_id, block_position, error, find, initialize_block, line, line_hash,
+    set_budget, set_line_fields, set_text, BlockKind, ExpectedLine, LoroMap, Node, Page,
+    PlanCommand, PlanError, PlanLine, Result,
 };
 
-pub(super) fn set_budget(map: &LoroMap, value: Option<i64>) -> Result<()> {
-    if budget(map)? != value {
-        map.insert(
-            "budget_cents",
-            value.map_or(LoroValue::Null, LoroValue::I64),
-        )
-        .map_err(error)?;
-    }
-    Ok(())
-}
-
-// Deterministic scalar-index edit, preserving source bytes including CRLF/U+2028.
-pub(super) fn set_text(text: &LoroText, target: &str) -> Result<()> {
-    let before: Vec<_> = text.to_string().chars().collect();
-    let after: Vec<_> = target.chars().collect();
-    let prefix = before
-        .iter()
-        .zip(&after)
-        .take_while(|(a, b)| a == b)
-        .count();
-    let suffix = before[prefix..]
-        .iter()
-        .rev()
-        .zip(after[prefix..].iter().rev())
-        .take_while(|(a, b)| a == b)
-        .count();
-    let remove = before.len() - prefix - suffix;
-    if remove > 0 {
-        text.delete(prefix, remove).map_err(error)?;
-    }
-    let add: String = after[prefix..after.len() - suffix].iter().collect();
-    if !add.is_empty() {
-        text.insert(prefix, &add).map_err(error)?;
-    }
-    Ok(())
-}
-
-pub(super) fn check_line(node: &Node, expected: &ExpectedLine) -> Result<PlanLine> {
+fn check_line(node: &Node, expected: &ExpectedLine) -> Result<()> {
     let value = line(node)?;
     if let ExpectedLine::Hash(hash) = expected {
         if line_hash(&value)? != *hash {
             return Err(PlanError::StaleLine);
         }
     }
-    Ok(value)
+    Ok(())
 }
 
 pub(super) fn apply_command(
@@ -72,20 +35,11 @@ pub(super) fn apply_command(
             patch,
         } => {
             let node = find(nodes, &block)?;
-            let previous = check_line(node, &expected)?;
-            if let Some(cost) = patch.cost_cents {
-                if cost < 0 {
-                    return Err(error("new cost cannot be negative"));
-                }
-                if cost != previous.cost_cents {
-                    node.map.insert("cost_cents", cost).map_err(error)?;
-                }
+            check_line(node, &expected)?;
+            if patch.cost_cents.is_some_and(|cost| cost < 0) {
+                return Err(error("new cost cannot be negative"));
             }
-            if let Some(done) = patch.done {
-                if done != previous.done {
-                    node.map.insert("done", done).map_err(error)?;
-                }
-            }
+            set_line_fields(&node.map, patch.cost_cents, patch.done)?;
             if let Some(text) = patch.text {
                 set_text(&node.text, &text)?;
             }

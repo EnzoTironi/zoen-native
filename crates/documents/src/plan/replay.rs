@@ -1,7 +1,7 @@
 use super::{
-    block_map, block_position, error, integer, set_budget, set_text, stable_id, string,
-    text_container, BlockKind, HashMap, HashSet, LoroMap, LoroText, LoroValue, Page, PlanDoc,
-    PlanLine, Result, ValueOrContainer,
+    block_map, block_position, error, initialize_block, set_budget, set_line_fields, set_text,
+    stable_id, string, text_container, BlockKind, HashMap, HashSet, LoroMap, Page, PlanDoc,
+    PlanLine, Result,
 };
 
 struct Desired {
@@ -87,47 +87,10 @@ pub(super) fn replay_version(page: &Page, root: &str, plan: &PlanDoc) -> Result<
                     .line
                     .as_ref()
                     .ok_or_else(|| error("line target missing"))?;
-                if integer(&map, "cost_cents")? != value.cost_cents {
-                    map.insert("cost_cents", value.cost_cents).map_err(error)?;
-                }
-                if !matches!(map.get("done"), Some(ValueOrContainer::Value(LoroValue::Bool(done))) if done == value.done)
-                {
-                    map.insert("done", value.done).map_err(error)?;
-                }
+                set_line_fields(&map, Some(value.cost_cents), Some(value.done))?;
             }
             _ => {}
         }
-    }
-    Ok(())
-}
-
-pub(super) fn initialize_block(
-    map: &LoroMap,
-    id: &str,
-    kind: BlockKind,
-    text: &str,
-    line: Option<&PlanLine>,
-    budget: Option<i64>,
-) -> Result<()> {
-    map.insert("id", id).map_err(error)?;
-    map.insert("kind", kind.id()).map_err(error)?;
-    let rich = map
-        .insert_container("text", LoroText::new())
-        .map_err(error)?;
-    if !text.is_empty() {
-        rich.insert(0, text).map_err(error)?;
-    }
-    if kind == BlockKind::Title {
-        map.insert(
-            "budget_cents",
-            budget.map_or(LoroValue::Null, LoroValue::I64),
-        )
-        .map_err(error)?;
-    }
-    if let Some(line) = line {
-        map.insert("line_id", line.id.as_str()).map_err(error)?;
-        map.insert("cost_cents", line.cost_cents).map_err(error)?;
-        map.insert("done", line.done).map_err(error)?;
     }
     Ok(())
 }

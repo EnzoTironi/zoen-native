@@ -430,10 +430,13 @@ use projection::{
 };
 
 mod replay;
-use replay::{initialize_block, replay_version};
+use replay::replay_version;
 
 mod commands;
-use commands::{apply_command, set_budget, set_text};
+use commands::apply_command;
+
+mod block_writes;
+use block_writes::{initialize_block, set_budget, set_line_fields, set_text};
 
 #[cfg(test)]
 mod tests;

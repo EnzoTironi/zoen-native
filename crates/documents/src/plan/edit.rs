@@ -400,13 +400,7 @@ fn apply_fields(map: &LoroMap, content: &PlanBlockContent) -> Result<()> {
         PlanBlockContent::Line {
             cost_cents, done, ..
         } => {
-            if integer(map, "cost_cents")? != *cost_cents {
-                map.insert("cost_cents", *cost_cents).map_err(error)?;
-            }
-            if !matches!(map.get("done"), Some(ValueOrContainer::Value(LoroValue::Bool(before))) if before == *done)
-            {
-                map.insert("done", *done).map_err(error)?;
-            }
+            set_line_fields(map, Some(*cost_cents), Some(*done))?;
         }
         PlanBlockContent::Prose { kind } => {
             let encoded = serde_json::to_string(kind).map_err(error)?;
