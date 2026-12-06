@@ -81,7 +81,16 @@ mod tests {
         let store = Store::in_memory().unwrap();
         store.conn().execute_batch("CREATE TABLE vc_retained_fixture (data BLOB); INSERT INTO vc_retained_fixture VALUES (x'010203');").unwrap();
         store.set_meta("event_format", "legacy-marker").unwrap();
+        // An older sealed image may predate the read-time projection.
+        store
+            .conn()
+            .execute_batch("DROP TABLE peer_read_times")
+            .unwrap();
         let imported = Store::from_memory_image(&store.memory_image().unwrap()).unwrap();
+        assert!(!imported
+            .conn()
+            .table_exists(None, "peer_read_times")
+            .unwrap());
         let bytes: Vec<u8> = imported
             .conn()
             .query_row("SELECT data FROM vc_retained_fixture", [], |r| r.get(0))
