@@ -4,19 +4,12 @@ import { constants } from 'node:fs';
 import { open, realpath, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ExpoCargoArtifacts } from './expo-cargo-artifacts.mjs';
+import { androidCargoTooling, ExpoCargoArtifacts } from './expo-cargo-artifacts.mjs';
 
 export const androidTargets = {
   'arm64-v8a': 'aarch64-linux-android',
   x86_64: 'x86_64-linux-android',
 };
-export const androidCargoTooling = [
-  'build-android-core.sh',
-  'android-core-contract.py',
-  'fix-android-uniffi-callbacks.py',
-  'expo-android-guarded.mjs',
-  'expo-android-cargo-proxy.mjs',
-];
 
 const metadataArguments = ['metadata', '--format-version', '1', '--no-deps'];
 const versionArguments = new Set(['-V', '-Vv', '--version']);

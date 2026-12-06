@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { androidCargoTooling } from '../expo-android-cargo-proxy.mjs';
-import { cargoTooling } from '../expo-cargo-artifacts.mjs';
+import { androidCargoTooling, cargoTooling } from '../expo-cargo-artifacts.mjs';
 
 const execute = promisify(execFile);
 const source = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -63,7 +62,7 @@ async function fixture(t, failure = '') {
     const log=p.join(root,'commands.json'),history=fs.existsSync(log)?JSON.parse(fs.readFileSync(log)):[];
     history.push({program:p.basename(process.argv[1]),args:a});put(log,JSON.stringify(history));
     if(a[0]==='metadata') {
-      console.log(JSON.stringify({workspace_root:root,packages:Object.entries(paths).map(([name,manifest])=>({name,manifest_path:p.join(root,manifest)}))}));
+      console.log(JSON.stringify({workspace_root:root,packages:Object.entries(paths).map(([name,manifest])=>({name,manifest_path:p.join(root,manifest),dependencies:[]}))}));
     } else if(a[0]?.endsWith('/android-core-contract.py')) {
       const out=v('--output');
       if(a[1]==='capture') put(p.join(out,'core-inputs.json'),JSON.stringify({input_sha256:'0'.repeat(64),library:{name:'client_core',package:'client-core',manifest:paths['client-core']}}));
@@ -126,6 +125,26 @@ test('shared Android shell entrypoint stages only qualified private Kotlin/JNI a
   assert.equal(guarded.length, 2);
   assert(guarded.every((c) => c.args.includes('--cargo') && !c.args.includes('--adopt-idle-target')));
   assert.equal(commands.filter((c) => c.args[0] === 'ndk' && c.args[1] === '-t').length, 2);
+});
+
+test('an Android tooling edit changes the Expo source stamp and reaches the Cargo guard', async (t) => {
+  const { root, output, env } = await fixture(t);
+  await write(join(root, 'apps/zoen/modules/zoen-core/android/uniffi.toml'), '');
+  // The builder prepends HOME/.cargo/bin. Keep it within the fixture.
+  env.HOME = root;
+  const build = () => execute(process.execPath, ['scripts/build-expo-core.mjs', 'android'], { cwd: root, env });
+  const stamp = async () => JSON.parse(await readFile(join(output, '../android.json'), 'utf8'));
+  const callbacks = join(root, 'scripts/fix-android-uniffi-callbacks.py');
+  await build();
+  const before = await stamp();
+  await appendFile(callbacks, '\n# callback patch revision\n');
+  await build();
+  assert.notEqual((await stamp()).sha256, before.sha256);
+  const commands = JSON.parse(await readFile(join(root, 'commands.json'), 'utf8'));
+  const guards = commands.filter(({ args }) => args[0]?.endsWith('/cargo-source-guard.py'));
+  assert.equal(guards.length, 4);
+  assert(guards.every(({ args }) => args.some((arg, index) =>
+    arg === '--input-file' && args[index + 1] === callbacks)));
 });
 
 for (const failure of ['guard', 'raced'])
