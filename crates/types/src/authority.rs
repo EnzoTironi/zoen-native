@@ -141,6 +141,9 @@ pub fn canonical_json(value: &serde_json::Value) -> serde_json::Result<String> {
     serde_json::to_string(&sorted)
 }
 
+/// Maximum serialized size of a persisted tool continuation.
+pub const MAX_TOOL_CONTINUATION_BYTES: usize = 128 * 1024;
+
 /// Inert continuation bound to one existing signed request. Only native core can
 /// turn an exact owner resolution into present execution authority.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

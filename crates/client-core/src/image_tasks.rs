@@ -1,7 +1,6 @@
 //! Explicit image generation in the existing signed request/ApproveOnce flow.
 //! Rust-only: a browser or model payload cannot supply an execution capability.
 use crate::{
-    agent_binary_documents::tool_approvals as shared,
     engine::{Engine, State, R},
     AgentRequestDto, Client, CoreError,
 };
@@ -143,7 +142,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
     let Ok((ask, _)) = parsed(p) else {
         return false;
     };
-    let Some((source_sha, inbound_sha)) = shared::source_hash(state, space, &p.source, &p.serving)
+    let Some((source_sha, inbound_sha)) = state.tool_source_hashes(space, &p.source, &p.serving)
     else {
         return false;
     };
@@ -244,8 +243,10 @@ impl Engine {
         {
             return Err(denied());
         }
-        let (source_sha, _) =
-            shared::source_hash(&self.state, space, source, serving).ok_or_else(denied)?;
+        let (source_sha, _) = self
+            .state
+            .tool_source_hashes(space, source, serving)
+            .ok_or_else(denied)?;
         Ok((actor, account.device.clone(), source_sha))
     }
 }
@@ -262,8 +263,10 @@ impl Engine {
         input.validate()?;
         let e = self;
         let (actor, device, source_sha) = e.image_task_actor(space, source, serving)?;
-        let (_, inbound_sha) =
-            shared::source_hash(&e.state, space, source, serving).ok_or_else(denied)?;
+        let (_, inbound_sha) = e
+            .state
+            .tool_source_hashes(space, source, serving)
+            .ok_or_else(denied)?;
         let task =
             sha(&serde_json::to_vec(&(REVISION, space, &actor, source)).map_err(|_| invalid())?);
         let args = canonical(&serde_json::to_value(&input).map_err(|_| invalid())?)?;

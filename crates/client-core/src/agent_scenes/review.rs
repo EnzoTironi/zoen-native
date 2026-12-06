@@ -31,7 +31,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version == 0
         || p.step >= 16
         || p.arguments_json.len() > tools::ARGUMENT_LIMIT
-        || p.continuation_json.len() > shared::CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
@@ -100,7 +100,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
     let Ok((ask, action)) = parsed(p) else {
         return false;
     };
-    let Some((source, inbound)) = shared::source_hash(state, space, &p.source, &p.serving) else {
+    let Some((source, inbound)) = state.tool_source_hashes(space, &p.source, &p.serving) else {
         return false;
     };
     let Some(item) = state.items.get(&p.artifact) else {

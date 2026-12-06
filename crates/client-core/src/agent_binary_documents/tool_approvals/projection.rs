@@ -31,7 +31,7 @@ impl State {
         let Ok((ask, _)) = parsed(p) else {
             return false;
         };
-        let Some((source_sha, inbound_sha)) = source_hash(self, space, &p.source, &p.serving)
+        let Some((source_sha, inbound_sha)) = self.tool_source_hashes(space, &p.source, &p.serving)
         else {
             return false;
         };

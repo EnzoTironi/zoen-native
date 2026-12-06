@@ -336,8 +336,7 @@ pub const MAX_TOOL_ROUNDS: usize = 4;
 pub const MAX_CALLS_PER_ROUND: usize = 4;
 /// Cumulative call budget, including steps recovered after interruption.
 pub const MAX_TOOL_STEPS: usize = MAX_TOOL_ROUNDS * MAX_CALLS_PER_ROUND;
-/// Upper bound shared with the canonical host's persisted continuation payload.
-pub const MAX_TOOL_CONTINUATION_BYTES: usize = 128 * 1024;
+pub use types::MAX_TOOL_CONTINUATION_BYTES;
 
 #[derive(Deserialize)]
 struct CreateAgentWire {

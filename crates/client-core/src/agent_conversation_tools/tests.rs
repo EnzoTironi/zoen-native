@@ -1,10 +1,7 @@
 //! Real signed requests and index reads; no model, network or user data.
 use super::*;
 use crate::{
-    agent_binary_documents::{
-        tests::{fixture, Fixture},
-        tool_approvals::source_hash,
-    },
+    agent_binary_documents::tests::{fixture, Fixture},
     AgentRequestDto, AgentToolApprovalInput, ToolRequestDecision,
 };
 use serde_json::json;
@@ -15,8 +12,10 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn input(f: &Fixture, args: Value) -> Result<AgentToolApprovalInput, Box<dyn std::error::Error>> {
     let e = f.agent.lock();
     let account = e.account().ok_or("account missing")?;
-    let (_, inbound) =
-        source_hash(&e.state, &f.space, &f.source, &f.owner).ok_or("source missing")?;
+    let (_, inbound) = e
+        .state
+        .tool_source_hashes(&f.space, &f.source, &f.owner)
+        .ok_or("source missing")?;
     Ok(AgentToolApprovalInput {
         canonical_tool: TOOL.into(), arguments: args.clone(), worker_binding: executor_binding(), gate_rule: "model:low-confidence".into(),
         continuation_json: json!({"version":1,"policy_sha256":"77".repeat(32),

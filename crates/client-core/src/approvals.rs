@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use event_log::content_hash;
 use grants::{standing_allow_permitted, standing_key};
+use sha2::{Digest, Sha256};
 use types::{
     new_id, ActionClass, AgentRequest, Capability, Event, EventBody, Grant, GrantScope, Identity,
     IdentityId, IdentityKind, ItemContent, ItemKind, ItemProposal, PageContent, PageManifest,
@@ -17,6 +18,43 @@ use crate::pages::{BeforeEvent, Currentness, PlanRead, Projection};
 use crate::{tr, CoreError};
 
 type R<T> = Result<T, CoreError>;
+
+impl Entry {
+    pub(crate) fn reviewed_tool_message(&self, serving: &str) -> Option<(&str, String)> {
+        let EntryBody::Message {
+            text,
+            attaches,
+            reply,
+            marks,
+        } = &self.body
+        else {
+            return None;
+        };
+        if self.author != serving || marks.deleted || text.trim().is_empty() {
+            return None;
+        }
+        let bytes = serde_json::to_vec(&(self.id(), &self.author, text, attaches, reply)).ok()?;
+        Some((text, hex::encode(Sha256::digest(bytes))))
+    }
+}
+
+impl State {
+    pub(crate) fn tool_source_hashes(
+        &self,
+        space: &str,
+        source: &str,
+        serving: &str,
+    ) -> Option<(String, String)> {
+        let entry = self
+            .spaces
+            .get(space)?
+            .entries
+            .iter()
+            .find(|entry| entry.id() == source)?;
+        let (text, source_hash) = entry.reviewed_tool_message(serving)?;
+        Some((source_hash, hex::encode(Sha256::digest(text.as_bytes()))))
+    }
+}
 
 fn content_matches(kind: ItemKind, content: &ItemContent) -> bool {
     matches!(

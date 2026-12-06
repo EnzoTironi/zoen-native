@@ -47,6 +47,7 @@ mod authority;
 pub use authority::{
     canonical_json, ActionClass, AgentRequest, Capability, ConsentMode, Grant, GrantScope,
     ItemProposal, RequestResolution, ToolDecision, ToolProposal, ToolReviewLineage, TrustLevel,
+    MAX_TOOL_CONTINUATION_BYTES,
 };
 mod events;
 pub use events::{

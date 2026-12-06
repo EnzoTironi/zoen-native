@@ -86,14 +86,14 @@ fn input(
         .unwrap();
     let alias = tools::model_name(tool, &f.page).unwrap();
     definition["name"] = alias.clone().into();
-    let inbound = crate::agent_binary_documents::tool_approvals::source_hash(
-        &f.actor.agent.lock().state,
-        &f.actor.space,
-        &f.actor.source,
-        &f.actor.owner,
-    )
-    .unwrap()
-    .1;
+    let inbound = f
+        .actor
+        .agent
+        .lock()
+        .state
+        .tool_source_hashes(&f.actor.space, &f.actor.source, &f.actor.owner)
+        .unwrap()
+        .1;
     let rule = "native:review-required";
     let continuation_json = json!({"version":1,"policy_sha256":"77".repeat(32),
         "envelope":{"agent":t.snapshot.actor_id,"device":t.device,"owner":t.owner,"space":t.snapshot.space_id,"from":t.serving,"inbound_sha256":inbound},

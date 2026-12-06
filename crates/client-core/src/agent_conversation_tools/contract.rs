@@ -1,8 +1,6 @@
 //! Review binds the exact query and source; no artifact or standing grant exists.
 use super::*;
-use crate::{
-    agent_binary_documents::tool_approvals as shared, agent_page_tools as hash, engine::State,
-};
+use crate::{agent_page_tools as hash, engine::State};
 use serde_json::json;
 use types::{ActionClass, AgentRequest, ToolProposal};
 
@@ -54,7 +52,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version != 0
         || p.step >= 16
         || p.arguments_json.len() > 32 * 1024
-        || p.continuation_json.len() > shared::CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
@@ -98,7 +96,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
     let Ok((ask, _)) = parsed(p) else {
         return false;
     };
-    let Some((source, inbound)) = shared::source_hash(state, space, &p.source, &p.serving) else {
+    let Some((source, inbound)) = state.tool_source_hashes(space, &p.source, &p.serving) else {
         return false;
     };
     let Ok(task) = task(&ask, space, &req.agent, &p.source) else {

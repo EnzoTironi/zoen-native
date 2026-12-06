@@ -13,7 +13,6 @@ use types::{
     ToolProposal, TrustLevel,
 };
 
-pub(crate) const CONTINUATION_LIMIT: usize = 128 * 1024;
 const REQUEST_LIFETIME_MS: i64 = 15 * 60 * 1000;
 fn sha(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -93,7 +92,7 @@ fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version == 0
         || p.step >= 16
         || p.arguments_json.len() > 32 * 1024
-        || p.continuation_json.len() > CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
@@ -134,34 +133,6 @@ fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
     }
     Ok((ask, command))
 }
-pub(crate) fn source_hash(
-    state: &State,
-    space: &str,
-    source: &str,
-    serving: &str,
-) -> Option<(String, String)> {
-    let entry = state
-        .spaces
-        .get(space)?
-        .entries
-        .iter()
-        .find(|entry| entry.id() == source)?;
-    let EntryBody::Message {
-        text,
-        attaches,
-        reply,
-        marks,
-    } = &entry.body
-    else {
-        return None;
-    };
-    if entry.author != serving || marks.deleted || text.trim().is_empty() {
-        return None;
-    }
-    let bytes = serde_json::to_vec(&(entry.id(), &entry.author, text, attaches, reply)).ok()?;
-    Some((sha(&bytes), sha(text.as_bytes())))
-}
-
 pub(crate) fn command_intent(p: &ToolProposal, action: Option<&Value>) -> R<String> {
     Ok(sha(&serde_json::to_vec(&(
         &p.artifact,

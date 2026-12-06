@@ -31,7 +31,10 @@ pub(super) fn input(f: &Fixture, requested_title: &str) -> AgentToolApprovalInpu
     let e = f.agent.lock();
     let actor = e.me_id().unwrap();
     let (device, owner, _, _) = e.creation_authority(&f.space, &f.source, &f.owner).unwrap();
-    let (_, inbound) = shared::source_hash(&e.state, &f.space, &f.source, &f.owner).unwrap();
+    let (_, inbound) = e
+        .state
+        .tool_source_hashes(&f.space, &f.source, &f.owner)
+        .unwrap();
     let definition = definition_unchecked(&f.space).unwrap();
     let arguments = json!({"title":requested_title});
     let ask = json!({"version":1,"policy_sha256":"77".repeat(32),
