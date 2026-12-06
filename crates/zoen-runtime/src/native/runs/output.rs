@@ -15,7 +15,6 @@ pub(crate) use retained::retained_model_state;
 mod shared;
 pub(in crate::native) use shared::receipt as shared_receipt;
 mod storage;
-pub(crate) use shared::publication_commitment;
 pub(in crate::native) use shared::{LivePublication, SharedPublication};
 #[cfg(test)]
 pub(crate) mod testing;

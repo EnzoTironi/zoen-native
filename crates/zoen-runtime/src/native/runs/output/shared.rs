@@ -3,6 +3,7 @@ mod live;
 pub(in crate::native) mod receipt;
 mod storage;
 use super::*;
+use crate::continuity::capture_commitment::CaptureRefinement;
 use crate::native::shared::SharedSource;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 pub(in crate::native) use live::LivePublication;
@@ -121,7 +122,7 @@ impl SharedPublication {
         if self.update.subject != subject
             || self.update.previous.is_none()
             || self.update.next
-                != publication_commitment(
+                != CaptureRefinement::Publication.apply(
                     self.update
                         .previous
                         .as_deref()
@@ -154,13 +155,4 @@ impl SharedPublication {
         tx.set(&reference, target.manifest_digest.as_bytes());
         Ok(())
     }
-}
-pub(crate) fn publication_commitment(
-    previous: &str,
-    publication: &str,
-) -> Result<String, RuntimeError> {
-    Ok(hash(
-        &serde_json::to_vec(&("runtime-capture-publication/1", previous, publication))
-            .map_err(|_| RuntimeError::InvalidBinding)?,
-    ))
 }
