@@ -4,9 +4,8 @@ use super::{
     Format,
 };
 use crate::{
-    tool,
     wordcraft::{Document, APP, RESOURCE},
-    AppSpec,
+    AppSpec, ToolSpec,
 };
 use localization::{t, ts};
 use serde_json::{json, Value};
@@ -62,7 +61,7 @@ pub fn spec() -> Option<AppSpec> {
     if !available() {
         return None;
     }
-    let mut tools = vec![tool(
+    let mut tools = vec![ToolSpec::new(
         "create_wordcraft",
         ts("Criar documento", "Create document"),
         ts(
@@ -83,7 +82,7 @@ pub fn spec() -> Option<AppSpec> {
         "app_binary_abort",
         "app_binary_export_source",
     ] {
-        tools.push(tool(
+        tools.push(ToolSpec::new(
             name,
             name,
             "Artifact-scoped binary document transport.",

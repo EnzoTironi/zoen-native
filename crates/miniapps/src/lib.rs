@@ -50,7 +50,6 @@ pub use scoped::{
     replayed, view_for,
 };
 
-use catalog::tool;
 use defaults::{clock, hike_name, maptap_places, recipe_default, st_day};
 use projection::pet_mood;
 
@@ -64,6 +63,28 @@ pub struct ToolSpec {
     pub visibility: Vec<&'static str>,
     pub action: ActionClass,
     pub read_only: bool,
+}
+
+impl ToolSpec {
+    fn new(
+        name: &'static str,
+        title: &'static str,
+        description: &'static str,
+        schema: Value,
+        visibility: &[&'static str],
+        action: ActionClass,
+        read_only: bool,
+    ) -> Self {
+        Self {
+            name,
+            title,
+            description,
+            schema,
+            visibility: visibility.to_vec(),
+            action,
+            read_only,
+        }
+    }
 }
 
 pub struct AppSpec {
