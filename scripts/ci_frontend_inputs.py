@@ -11,7 +11,7 @@ FRONTEND_CONTRACTS = {
     "crates/miniapps/resources/generated/pdfcraft-bootstrap.manifest.json": "4dbd8df5f2a55d056f196ad59a4ce7a4fecc60046f1419d60a5668d944059b83",
     "crates/miniapps/resources/pdfcraft.manifest.json": "88788d3ee5417d7f5f10988e70d9a3236303ece80b3438f65413af248cc8b5b3",
     "scripts/ci-rust-shards.py": "66cf8a228cb51e4f38ba4c23be42f88a43bf4a9b39daf149b0d410d813ba19ea",
-    "scripts/expo-cargo-artifacts.mjs": "5ec949608b6a4412de758346f349c9fd0bac65bee203db8d43d9d43e1a425860",
+    "scripts/expo-cargo-artifacts.mjs": "5ec421af813d88446200a736841af88931bffe5b04d4f10976ed9eda0f9cb9bb",
     "crates/miniapps/resources/photocraft.manifest.json": "679b7e47b9a6a0dd70512e7159b8fa6dcb2309f6a82f5764eb3bb08864ab21ea",
     "crates/miniapps/resources/generated/photocraft-bootstrap.manifest.json": "95a59a6a06b3f88b69a669e8b2734bb6eb8ea0f5fedd894312b6486a1f707c05",
     "miniapps/photocraft-ui/build-bootstrap.mjs": "82497408552cb6b06f47e43f9dd0f7633bf4b04ecbfe76ebdd0ae75fc5b4c78a",
@@ -57,7 +57,7 @@ FRONTEND_CONTRACTS = {
     "miniapps/deckcraft-ui/build-bootstrap.mjs": "ecf7c02ddf67fac3f3bbb566b00940c2c5becc5a8f94060bf410a0f9b74fb57e",
     "miniapps/gridcraft-ui/build-bootstrap.mjs": "0ed258e83d06338d27393778c552a1094e694ca1a0f585c28dec11728ecc64ec",
     "tools/miniapp-build/managed-binary-bootstrap.mjs": "2fab14e03bb95ccd5707c648527d598c882f1835b22a78c620a348aaaba2629e",
-    "scripts/build-expo-core.mjs": "ca33acd09f683c9dc4999ca8216449779da729861f0149686df23422414a855f",
+    "scripts/build-expo-core.mjs": "06ddc9b1badf42a090ffe0d979346593c0d143f909c7c397394c55818d88db6b",
     "scripts/build-expo-web-core.mjs": "9504ad593e1413ed9b8e36c4b79032df1336e7ad740adbac18b5e9361fa8dfd2",
 }
 RESOURCE_MANIFESTS = (
