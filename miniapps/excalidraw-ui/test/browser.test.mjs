@@ -96,7 +96,9 @@ test("real production canvas boots with no network authority; hidden Mermaid men
       path,
       `<!doctype html><body><script type="module">${built.outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body>`,
     );
-    const browser = await ownedBrowserResult(chrome, folder, path);
+    const browser = await ownedBrowserResult(chrome, folder, path, {
+      clickCenterOf: "iframe[data-canvas-ready][data-scene-ready]",
+    });
     assert.deepEqual(browser.errors, []);
     const result = JSON.parse(browser.text);
     const evidence = process.env.ZOEN_EXCALIDRAW_EVIDENCE;
