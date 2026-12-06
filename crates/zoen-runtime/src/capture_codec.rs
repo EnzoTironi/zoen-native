@@ -8,7 +8,7 @@
     clippy::expect_used
 )]
 mod bounded;
-use crate::{custody::Custody, Binding, Capture, RuntimeError};
+use crate::{custody::Custody, Binding, RuntimeError};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 use zoen_models::{
@@ -19,6 +19,12 @@ pub(crate) const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 pub(crate) const INVENTORY_MAXIMUM: usize = 256 * 1024 * 1024;
 const MAGIC: &[u8] = b"ZOEN-CHAT-EVIDENCE/1\0";
 const MAX_HEADER: usize = MAX_RESPONSE + 256 * 1024;
+#[derive(Serialize, Deserialize)]
+pub(super) struct Capture {
+    pub(super) binding: Binding,
+    pub(super) result: ModelAttemptResult,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Header {

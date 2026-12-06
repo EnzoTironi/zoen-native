@@ -21,7 +21,7 @@ use event_log::{Author, Signer};
 use sqlx::{Connection, PgConnection, PgPool};
 use std::time::Duration;
 use types::{Identity, IdentityKind};
-use zoen_models::{EndpointPolicy, InputMessage, ModelLimits, Operation};
+use zoen_models::{AttemptContext, EndpointPolicy, InputMessage, ModelLimits, Operation};
 
 const PROMPT: &str = "PRIVATE-RUNTIME-PROMPT-CANARY-91f";
 const API_KEY: &str = "PUBLIC-FIXTURE-KEY-CANARY-62a";

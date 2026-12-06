@@ -3,25 +3,6 @@ use super::*;
 use async_trait::async_trait;
 use std::sync::Mutex;
 
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Binding {
-    pub(super) context: AttemptContext,
-    pub(super) device_cert: String,
-    pub(super) frontier: String,
-    pub(super) period_start: i64,
-    pub(super) policy_digest: String,
-    pub(super) request_digest: String,
-    pub(super) requested_output_tokens: u64,
-    pub(super) hold_units: i64,
-    pub(super) price: crate::pricing::BoundPrice,
-}
-impl Binding {
-    pub(super) fn digest(&self) -> Result<String, RuntimeError> {
-        Ok(hash(
-            &serde_json::to_vec(self).map_err(|_| RuntimeError::InvalidBinding)?,
-        ))
-    }
-}
 // Private and deliberately lacks Deserialize/general-purpose constructor.
 // Only actual core extraction may create one in production; fixtures live in cfg(test).
 pub(super) enum VerifiedStep {
@@ -108,11 +89,6 @@ impl VerifiedStep {
             }
         }
     }
-}
-#[derive(Serialize, Deserialize)]
-pub(super) struct Capture {
-    pub(super) binding: Binding,
-    pub(super) result: ModelAttemptResult,
 }
 pub(super) struct Session<'a> {
     pub(super) runtime: &'a RuntimeAuthority,
