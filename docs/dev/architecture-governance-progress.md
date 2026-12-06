@@ -26,6 +26,20 @@ The [source map](architecture-governance-map.md) traces product ownership. This 
 
 Applied all 39 relay migrations to a fresh PostgreSQL 16 cluster. The resulting public schema contains 48 tables, 284 columns and 175 constraints. The Swift UniFFI client opened a fresh on-disk store before sign-in. SQLite recorded 38 table entries and 33 indexes in `sqlite_schema`, including internal and FTS tables. These observations qualify initialization. Upgrade history, deferred table creation, production data and service availability have separate verification requirements.
 
+## Engine adapter ownership
+
+GridCraft, WordCraft, PhotoCraft and PdfCraft each assemble a pinned upstream Cargo workspace. The nine repeated Rust function groups in their adapters refer to the following source inputs.
+
+| Source under each `miniapps/*-ui/` | Repeated operations and consumers |
+| --- | --- |
+| `browser/src/api.rs` | All four browser adapters start and retire an instance. Word, Photo and PDF also share request and change-notification logic. Each connects its engine's editor type, document limit and export operations to the browser ABI. |
+| `host-bridge/src/main.rs` and `host-bridge/src/wire.rs` | PDF and Photo share the output routine. All four implement numeric wire decoding. Photo's decoder lives in `host-bridge/src/managed/wire.rs`. |
+| PDF's `host-bridge/src/lib.rs` and Photo's `host-bridge/src/managed/mod.rs` | Open, retry and hash operate on each editor's session, mutation and proposal types. |
+
+Each `prepare-engine.py` copies its bridge and selected browser sources into the upstream checkout and records input hashes in `zoen-<editor>-source.json`. Grid applies its ordered patch series, Word copies `crates/wordcraft-profile`, Photo verifies upstream manifests, and PDF selects inspection or managed mode. A shared Rust source would need an explicit install path and digest in every consuming recipe. Qualify each affected profile and compare the resulting module and WASM against the filenames, lengths and SHA-256 pins in `crates/miniapps/src/binary/*_registration.rs`. Changed artifacts require new execution evidence and operator manifests before promotion.
+
+The four host packaging CLIs share local JS/WASM length and digest checks, generated HTML hashing and zero-egress manifest serialization in `tools/miniapp-build/binary-resource-manifest.mjs`. Grid retains the revision from `miniapps/gridcraft-ui/seed.json`. Word, Photo and PDF read theirs from the host format registry. DeckCraft has a two-argument CLI and a separate HTML input. Four valid sealed fixture manifests compared byte for byte across the change. All four CLIs retained their previous errors for missing arguments, invalid schema, wrong engine, changed revision, length mismatch, digest mismatch and symlinked assets.
+
 ## Work queue
 
 | Subject | Next decision or verification |
@@ -33,6 +47,5 @@ Applied all 39 relay migrations to a fresh PostgreSQL 16 cluster. The resulting 
 | Release bootstrap promotion | The five locally rebuilt editor bootstraps each grew four bytes after the codec migration. DeckCraft's official `--check` already failed against the original tracked vendor artifact. Rebuilding in isolation changed its hash from `21b9eb78…` before to `e91ecf35…` after. Promotion requires matching operator manifests and qualification of sealed JS/WASM resources. Existing published bytes were retained. |
 | File size | Of the 23 original violations, seven are files in the historical Telegram matrix, nine are other documentation or research records, four are upstream engine patches, one is geographic data and two are maintained code (Plan edits and the art generator). Review Plan editing boundaries separately. Preserve the historical data, patch lineage and evidence. |
 | Native and browser repair | The protocol crate already owns the cursor repair policy and state machine. Native Tokio deadlines and browser millisecond-clock validation have different inputs. Retain those adapters and the negotiated paging compatibility. |
-| Similar code in separate engines | Distinguish upstream-maintained files, assembled engine templates and copied host logic using the source and the build recipes. |
 
 Local unit or source checks qualify the recorded boundary. Device acceptance and service journeys have their own requirements in the [setup guide](setup.md) and [acceptance manifest](../../apps/zoen/acceptance.json).
