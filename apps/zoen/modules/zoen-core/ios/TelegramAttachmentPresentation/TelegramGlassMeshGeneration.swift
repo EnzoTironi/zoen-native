@@ -191,30 +191,7 @@ public func generateGlassMesh(
     let angularSteps = angularStepsBase % 2 == 0 ? angularStepsBase : angularStepsBase + 1
     let radialSteps = max(2, cornerResolution)
 
-    func depthFactorsWithOuterBand(count: Int, band: CGFloat, maxRadius: CGFloat) -> [CGFloat] {
-        guard count > 0, maxRadius > 0 else { return [0, 1] }
-        let bandNorm = max(0, min(1, band / maxRadius))
-
-        // Evenly distribute inner rings up to (1 - bandNorm), then insert the outer strip edge and 1.0.
-        let innerSegments = max(1, count - 1)
-        let innerMax = max(0, 1 - bandNorm)
-
-        var factors: [CGFloat] = (0...innerSegments).map { i in
-            innerMax * CGFloat(i) / CGFloat(innerSegments)
-        }
-
-        func appendUnique(_ value: CGFloat) {
-            if let last = factors.last, abs(last - value) < 1e-4 { return }
-            factors.append(value)
-        }
-
-        appendUnique(innerMax)
-        appendUnique(1.0)
-
-        return factors
-    }
-
-    let depthFactors = depthFactorsWithOuterBand(count: radialSteps, band: outerEdgeDistance, maxRadius: clampedRadius) // 0...1
+    let depthFactors = glassMeshDepthFactors(count: radialSteps, band: outerEdgeDistance, maxRadius: clampedRadius) // 0...1
     let angularFactors = (0...angularSteps).map { CGFloat($0) / CGFloat(angularSteps) } // 0...1
 
     // Edge segmentation along the long axes; even spacing
