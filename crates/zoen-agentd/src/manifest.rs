@@ -33,6 +33,43 @@ pub enum Needs {
     Browser { mem_mib: u32, max_secs: u32 },
 }
 
+/// Cheapest first; the order is the escalation order.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum Tier {
+    None,
+    Wasm,
+    MicroVm,
+    Browser,
+}
+
+impl Tier {
+    pub fn of(needs: &Needs) -> Tier {
+        match needs {
+            Needs::None => Tier::None,
+            Needs::Wasm => Tier::Wasm,
+            Needs::MicroVm { .. } => Tier::MicroVm,
+            Needs::Browser { .. } => Tier::Browser,
+        }
+    }
+
+    /// Heavy tiers need a Grant; T0 never does.
+    pub fn needs_grant(self) -> bool {
+        self >= Tier::MicroVm
+    }
+
+    /// The Grant capability that lets `tool` run in this tier (`sandbox:microvm:python`).
+    pub fn capability(self, tool: &str) -> String {
+        let t = match self {
+            Tier::None => "none",
+            Tier::Wasm => "wasm",
+            Tier::MicroVm => "microvm",
+            Tier::Browser => "browser",
+        };
+        format!("sandbox:{t}:{tool}")
+    }
+}
+
 /// A tool's declaration. `needs` defaults to `None`: undeclared means the cheapest tier.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ToolManifest {
