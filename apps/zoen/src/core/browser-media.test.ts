@@ -192,6 +192,39 @@ test('voice sends actual recorder codec and keeps its thread target in the same 
   assert.deepEqual(Array.from(calls[0]?.[1].bytes ?? []), [97, 98, 99]);
 });
 
+test('voice sends the original target and validated metadata across a delayed Blob read', async (t) => {
+  browser(t);
+  const { host, calls } = fixture();
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  t.mock.method(globalThis, 'fetch', () => promise);
+  const recording = {
+    spaceId: 'original',
+    uri: 'blob:https://zoen.test/clip',
+    mime: 'audio/ogg',
+    durationMs: 1800,
+    levels: [0, 0.5, 1],
+    replyTo: 'root',
+    thread: true,
+  };
+  const sending = createBrowserMediaDriver(() => host).sendVoice(recording);
+  recording.spaceId = 'changed';
+  recording.mime = 'audio/webm';
+  recording.durationMs = 1;
+  recording.levels.fill(2);
+  recording.replyTo = 'other';
+  recording.thread = false;
+  resolve(new Response(Uint8Array.of(1, 2, 3)));
+  await sending;
+  assert.equal(calls[0]?.[0], 'original');
+  assert.equal(calls[0]?.[1].mime, 'audio/ogg');
+  assert.deepEqual(calls[0]?.[1].voice, {
+    ms: 1800,
+    levels: '08f',
+    transcript: '',
+    reply: { to: 'root', thread: true },
+  });
+});
+
 test('preview reads pin historical version and revoke all decrypted URLs when account closes', async (t) => {
   const { host, controller } = fixture();
   const versions: (number | undefined)[] = [];

@@ -116,19 +116,28 @@ export function createBrowserMediaDriver(
       current(host, resolveHost);
       return result;
     },
-    async sendVoice(recording) {
+    async sendVoice({ spaceId, uri, mime: recorderMime, durationMs, levels, replyTo, thread }) {
       const host = resolveHost();
       if (
-        !Number.isSafeInteger(recording.durationMs) ||
-        recording.durationMs < 250 ||
-        recording.durationMs > 3_600_000 ||
-        recording.levels.some((level) => !Number.isFinite(level) || level < 0 || level > 1)
+        !Number.isSafeInteger(durationMs) ||
+        durationMs < 250 ||
+        durationMs > 3_600_000 ||
+        levels.some((level) => !Number.isFinite(level) || level < 0 || level > 1)
       )
         throw new Error('Esta gravação está vazia ou inválida. Grave novamente.');
-      const local = await selectedBytes(recording.uri, host, resolveHost);
+      const voice = {
+        ms: durationMs,
+        levels: levels
+          .slice(0, 160)
+          .map((level) => Math.round(level * 15).toString(16))
+          .join(''),
+        transcript: '',
+        reply: replyTo ? { to: replyTo, thread } : null,
+      };
+      const local = await selectedBytes(uri, host, resolveHost);
       // Safari may choose AAC/MP4 when WebM is unsupported. Preserve the actual
       // recorder Blob's MIME type instead of labelling its bytes as WebM.
-      const mime = local.mime || recording.mime;
+      const mime = local.mime || recorderMime;
       if (!mime.startsWith('audio/'))
         throw new Error('Este arquivo não contém uma gravação de áudio.');
       const extension = mime.includes('mp4')
@@ -138,19 +147,11 @@ export function createBrowserMediaDriver(
           : mime.includes('mpeg')
             ? 'mp3'
             : 'webm';
-      const result = await host.sendFile(recording.spaceId, {
+      const result = await host.sendFile(spaceId, {
         name: `voice-${crypto.randomUUID()}.${extension}`,
         mime,
         bytes: local.bytes,
-        voice: {
-          ms: recording.durationMs,
-          levels: recording.levels
-            .slice(0, 160)
-            .map((level) => Math.round(level * 15).toString(16))
-            .join(''),
-          transcript: '',
-          reply: recording.replyTo ? { to: recording.replyTo, thread: recording.thread } : null,
-        },
+        voice,
       });
       current(host, resolveHost);
       return result;
