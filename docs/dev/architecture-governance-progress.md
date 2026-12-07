@@ -35,6 +35,10 @@ The [source map](architecture-governance-map.md) traces product ownership. This 
 | Tool approval sources | Approvals share a message preimage and continuation bound across seven feature families. Visibility and operation-specific authorization stay with the caller. | `af3909f47`. The 138 original tests and the new byte vector passed. All 26 host continuation/round-limit tests passed. |
 | Encrypted recovery records | Eleven record formats use one envelope for the historical prefix, authenticated domain, encoding and bounds. Each operation still owns its payload, transaction and authorization checks. | `86c5741da`. All 83 named PostgreSQL/FDB/HTTP cases matched before and after across recovery, association, financial acknowledgments, receipts and terminal responses. The claim race used a 32 MiB test-runner stack. All 23 runtime unit tests and 116 admission tests passed. |
 
+## Second review
+
+The [follow-up review](architecture-governance-follow-up.md) records the additional migrations, the Linux fork test and the bilingual browser release journey. The [graph tools](architecture-graph/README.md) reproduce the comparison from Git and fresh database catalogs.
+
 ## Verification across batches
 
 The pinned toolchain passed workspace formatting and Clippy with warnings denied for all targets. The Expo client passed all 3,633 checks with Xcode selected, including the UIKit case. All 1,455 client-core tests passed from a preserved copy of the compiled test executable. One earlier concurrent run lost its executable to target cleanup before the pickup test could relaunch it. That test also passed five isolated repetitions. The CI path-selection suites passed 76 repository and 24 Expo cases. These runs exercised local tools. The hosted workflows and physical-device journeys have separate qualification.
