@@ -1,6 +1,7 @@
 //! Existing staging on the same canonical Client authority.
 
 use super::*;
+use crate::approvals::tool_review::{operation, review_detail};
 
 impl Client {
     pub fn stage_tool_approval(
@@ -40,8 +41,7 @@ impl Client {
             version: turn.document.version,
             sha256: turn.document.sha256.clone(),
             canonical_tool: input.canonical_tool,
-            arguments_json: agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| malformed())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| malformed())?,
             worker_binding: input.worker_binding,
             engine_revision: turn.document.engine_revision.clone(),
             continuation_json: input.continuation_json,

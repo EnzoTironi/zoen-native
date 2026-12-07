@@ -194,8 +194,12 @@ pub(super) fn stage_scene(o: &Owned) -> TestResult<AgentRequestDto> {
         .ok_or("definition")?;
     definition["name"] = json!(alias);
     let args = json!({"artifactId":o.item});
-    let (_, inbound) = source_hash(&o.f.agent.lock().state, &o.f.space, &o.f.source, &o.f.owner)
-        .ok_or("signed source")?;
+    let (_, inbound) =
+        o.f.agent
+            .lock()
+            .state
+            .tool_source_hashes(&o.f.space, &o.f.source, &o.f.owner)
+            .ok_or("signed source")?;
     let device = o.f.agent.account().ok_or("Agent account")?.device_id;
     let continuation = json!({"version":1,"policy_sha256":"77".repeat(32),
         "envelope":{"agent":turn.snapshot().actor_id,"device":device,"owner":o.f.owner,

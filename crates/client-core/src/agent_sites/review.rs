@@ -1,7 +1,7 @@
 //! The unchanged signed Request/ToolProposal envelope owns review and consent.
 use super::{
-    contract, digest, executor_binding, invalid, json, model_name, parse, sha, shared, stale,
-    token, ActionClass, AgentRequest, Client, Command, CoreError, ItemContent, ItemKind, State,
+    contract, digest, executor_binding, invalid, json, model_name, parse, sha, stale, token,
+    ActionClass, AgentRequest, Client, Command, CoreError, ItemContent, ItemKind, State,
     ToolProposal, Value, ARGUMENT_LIMIT, HTML_LIMIT, R, REVISION, SCHEMA,
 };
 use crate::{AgentRequestDto, AgentToolApprovalInput};
@@ -14,8 +14,7 @@ fn invalid_review(reason: &str) -> CoreError {
 }
 fn creation_artifact(space: &str, args: &Value) -> R<String> {
     let canonical =
-        miniapps::deckcraft::agent_tools::canonical_json(&json!([REVISION, space, args]))
-            .map_err(|_| invalid())?;
+        types::canonical_json(&json!([REVISION, space, args])).map_err(|_| invalid())?;
     Ok(format!("future_site_{}", sha(canonical.as_bytes())))
 }
 pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
@@ -28,16 +27,14 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version == 0
         || p.step >= 16
         || p.arguments_json.len() > ARGUMENT_LIMIT
-        || p.continuation_json.len() > shared::CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
         return Err(invalid_review("proposal capacity or executor binding"));
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
-    if miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
-        != p.arguments_json
-    {
+    if types::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
         return Err(invalid_review("noncanonical arguments"));
     }
     let command = parse(&p.canonical_tool, &args)?;
@@ -89,7 +86,7 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
 }
 pub(super) fn intent(p: &ToolProposal) -> R<String> {
     let (ask, _) = parsed(p)?;
-    let canonical = miniapps::deckcraft::agent_tools::canonical_json(&json!([
+    let canonical = types::canonical_json(&json!([
         REVISION,
         &ask["envelope"],
         &p.source,
@@ -117,7 +114,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
     let Ok((ask, _)) = parsed(p) else {
         return false;
     };
-    let Some((source, inbound)) = shared::source_hash(state, space, &p.source, &p.serving) else {
+    let Some((source, inbound)) = state.tool_source_hashes(space, &p.source, &p.serving) else {
         return false;
     };
     let Ok(args) = serde_json::from_str(&p.arguments_json) else {
@@ -166,7 +163,7 @@ impl Client {
         serving: &str,
         input: AgentToolApprovalInput,
     ) -> R<AgentRequestDto> {
-        if input.continuation_json.len() > shared::CONTINUATION_LIMIT {
+        if input.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES {
             return Err(invalid_review("continuation capacity"));
         }
         let mut e = self.lock();
@@ -221,8 +218,7 @@ impl Client {
             version,
             sha256: hash,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::deckcraft::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: REVISION.into(),
             continuation_json: input.continuation_json,

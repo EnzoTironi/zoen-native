@@ -42,15 +42,15 @@ mod transport;
 #[cfg(test)]
 use media::bounded_blob;
 use media::media_worker;
-pub(crate) use pickup::fetch_link_box;
+pub(crate) use pickup::{fetch_link_box, PickupSigning};
 use profile_traffic::{free, remember_waiting, settle};
 use publication_retries::PublicationRetries;
+use session::run;
 #[cfg(test)]
 use session::session;
 #[cfg(test)]
 use session::session_with_repair_policy;
-use session::session_with_retries;
-use transport::{flush, recv, refused, register, run, send};
+use transport::{flush, recv, refused, register, send};
 
 mod cursor_repair;
 use cursor_repair::{CursorRepair, CursorRepairPolicy};

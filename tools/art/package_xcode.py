@@ -22,6 +22,7 @@ from __future__ import annotations
 import json, pathlib, shutil, re
 from PIL import Image
 import zoen_style as z
+from zoen_assets import DARK_MULTIPLY
 
 ROOT = pathlib.Path("/workspace/zoen-assets/avatars-v1")
 OUT = ROOT / "xcode" / "AvatarV1"
@@ -41,7 +42,6 @@ def write_png8(src: Image.Image, path: pathlib.Path, size: int):
 DARK = [{"appearance": "luminosity", "value": "dark"}]
 PROPS = {"template-rendering-intent": "original"}
 
-DARK_MULTIPLY = (0.86, 0.84, 0.80)
 HERO_Q = 72
 
 def imageset_contents(name: str) -> dict:

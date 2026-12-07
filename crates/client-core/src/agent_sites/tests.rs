@@ -33,7 +33,10 @@ fn input(f: &Fixture, tool: &str, args: Value, steps: Value) -> AgentToolApprova
     let (device, owner, _, _) = e
         .agent_site_authority(&f.space, &f.source, &f.owner, true)
         .unwrap();
-    let (_, inbound) = shared::source_hash(&e.state, &f.space, &f.source, &f.owner).unwrap();
+    let (_, inbound) = e
+        .state
+        .tool_source_hashes(&f.space, &f.source, &f.owner)
+        .unwrap();
     let locator = args["artifactId"].as_str().unwrap_or(&f.space);
     let definition = if tool == "create_site" {
         definition(tool, locator).unwrap()

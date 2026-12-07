@@ -1,49 +1,12 @@
 //! Picks the tier a tool runs in. The lowest tier that satisfies the signed manifest, and
 //! a heavier tier only with the owner's Grant; otherwise an approval card.
 
+pub use crate::manifest::Tier;
 use crate::manifest::{ManifestError, Needs, SignedManifest, ToolManifest};
 use crate::sandbox::SandboxSpec;
 use ed25519_dalek::VerifyingKey;
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use types::{ActionClass, AgentRequest, Capability, Grant, GrantScope, IdentityId};
-
-/// Cheapest first; the order is the escalation order.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[serde(rename_all = "snake_case")]
-pub enum Tier {
-    None,
-    Wasm,
-    MicroVm,
-    Browser,
-}
-
-impl Tier {
-    pub fn of(needs: &Needs) -> Tier {
-        match needs {
-            Needs::None => Tier::None,
-            Needs::Wasm => Tier::Wasm,
-            Needs::MicroVm { .. } => Tier::MicroVm,
-            Needs::Browser { .. } => Tier::Browser,
-        }
-    }
-
-    /// Heavy tiers need a Grant; T0 never does.
-    pub fn needs_grant(self) -> bool {
-        self >= Tier::MicroVm
-    }
-
-    /// The Grant capability that lets `tool` run in this tier (`sandbox:microvm:python`).
-    pub fn capability(self, tool: &str) -> String {
-        let t = match self {
-            Tier::None => "none",
-            Tier::Wasm => "wasm",
-            Tier::MicroVm => "microvm",
-            Tier::Browser => "browser",
-        };
-        format!("sandbox:{t}:{tool}")
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Route {
@@ -149,15 +112,16 @@ impl Router {
 }
 
 pub fn spec_for(m: &ToolManifest) -> SandboxSpec {
-    let (tier, vcpu, mem_mib, disk_mib, max_secs) = match m.needs {
+    let tier = Tier::of(&m.needs);
+    let (vcpu, mem_mib, disk_mib, max_secs) = match m.needs {
         Needs::MicroVm {
             vcpu,
             mem_mib,
             disk_mib,
             max_secs,
-        } => (Tier::MicroVm, vcpu, mem_mib, disk_mib, max_secs),
-        Needs::Browser { mem_mib, max_secs } => (Tier::Browser, 2, mem_mib, 4096, max_secs),
-        _ => (Tier::of(&m.needs), 0, 0, 0, 0),
+        } => (vcpu, mem_mib, disk_mib, max_secs),
+        Needs::Browser { mem_mib, max_secs } => (2, mem_mib, 4096, max_secs),
+        Needs::None | Needs::Wasm => (0, 0, 0, 0),
     };
     SandboxSpec {
         tier,

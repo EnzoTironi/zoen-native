@@ -155,7 +155,7 @@ fn recursive_canonical_json_preserves_nested_arrays_numbers_unicode_and_input() 
     .unwrap();
     let original = input.clone();
     assert_eq!(
-        agent_tools::canonical_json(&input).unwrap(),
+        types::canonical_json(&input).unwrap(),
         r#"{"a":{"a":-2,"b":true,"z":1.0},"z":[{"a":"Café 🌙","z":null},[3,2,1]]}"#
     );
     assert_eq!(input, original);
@@ -264,4 +264,40 @@ fn precise_geometry_wire_keeps_exact_arguments_action_and_intent_after_native_pa
         &p
     );
     assert_v1(&fixture);
+}
+
+#[test]
+fn reviewed_message_hashes_preserve_event_and_inbound_bytes() {
+    let f = fixture().unwrap();
+    let mut engine = f.agent.lock();
+    let entry = engine
+        .state
+        .spaces
+        .get_mut(&f.space)
+        .unwrap()
+        .entries
+        .iter_mut()
+        .find(|entry| entry.id() == f.source)
+        .unwrap();
+    entry.client_id = "msg_fixed".into();
+    entry.author = "owner_fixed".into();
+    entry.body = EntryBody::Message {
+        text: "Olá\n\"quoted\"".into(),
+        attaches: Some("it_file".into()),
+        reply: Some(types::ReplyRef::inline("origin")),
+        marks: Default::default(),
+    };
+    assert_eq!(
+        engine
+            .state
+            .tool_source_hashes(&f.space, "msg_fixed", "owner_fixed"),
+        Some((
+            "cc73ee37d0509bd3be74596d627da8ce9e287ff46932549c833262f46c88a324".into(),
+            "78afaf2e933ba5b530805f8fec3d9c78d8c0a057bf4710572133173ee767022b".into()
+        ))
+    );
+    assert!(engine
+        .state
+        .tool_source_hashes(&f.space, "msg_fixed", "other")
+        .is_none());
 }

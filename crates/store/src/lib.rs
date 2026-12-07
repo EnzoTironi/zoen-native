@@ -87,12 +87,7 @@ impl Store {
         // vez de escrever com uma projeção desatualizada.
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
         conn.execute_batch("BEGIN IMMEDIATE; COMMIT;")?;
-        let s = Self { conn };
-        s.migrate()?;
-        s.migrate_sync()?;
-        s.migrate_read_times()?;
-        s.migrate_profiles()?;
-        Ok(s)
+        Self::migrate_connection(conn)
     }
 
     /// The device database, for state that commits with the log (MLS groups, ADR 0026).
@@ -105,9 +100,11 @@ impl Store {
     }
 
     pub fn in_memory() -> Result<Self> {
-        let s = Self {
-            conn: Connection::open_in_memory()?,
-        };
+        Self::migrate_connection(Connection::open_in_memory()?)
+    }
+
+    fn migrate_connection(conn: Connection) -> Result<Self> {
+        let s = Self { conn };
         s.migrate()?;
         s.migrate_sync()?;
         s.migrate_read_times()?;

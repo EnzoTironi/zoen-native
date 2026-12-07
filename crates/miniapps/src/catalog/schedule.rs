@@ -15,7 +15,7 @@ pub(super) fn spec() -> AppSpec {
             html: Some(include_str!("../../resources/schedule.html")),
             manifest: Some(include_str!("../../resources/schedule.manifest.json")),
             tools: vec![
-                tool(
+                ToolSpec::new(
                     "start_schedule",
                     ts("Abrir agenda", "Open schedule"),
                     ts(
@@ -60,7 +60,7 @@ pub(super) fn spec() -> AppSpec {
                     Reversible,
                     false,
                 ),
-                tool(
+                ToolSpec::new(
                     "schedule_configure",
                     ts("Ajustar agenda", "Configure schedule"),
                     ts(
@@ -105,7 +105,7 @@ pub(super) fn spec() -> AppSpec {
                     Reversible,
                     false,
                 ),
-                tool(
+                ToolSpec::new(
                     "schedule_book",
                     ts("Pedir horário", "Request a slot"),
                     ts(
@@ -128,7 +128,7 @@ pub(super) fn spec() -> AppSpec {
                     Reversible,
                     false,
                 ),
-                tool(
+                ToolSpec::new(
                     "schedule_resolve",
                     ts("Resolver pedido", "Resolve request"),
                     ts(
@@ -150,7 +150,7 @@ pub(super) fn spec() -> AppSpec {
                     Reversible,
                     false,
                 ),
-                tool(
+                ToolSpec::new(
                     "schedule_cancel",
                     ts("Cancelar horário", "Cancel booking"),
                     ts(
@@ -168,7 +168,7 @@ pub(super) fn spec() -> AppSpec {
                     Reversible,
                     false,
                 ),
-                tool(
+                ToolSpec::new(
                     "schedule_get_state",
                     ts("Ver estado", "Get state"),
                     ts(

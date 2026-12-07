@@ -3,10 +3,11 @@
 mod recovery;
 use super::*;
 use crate::continuity::{inventory, ManagedRuntime};
+use crate::retained_intent::IntentFormat;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 pub(crate) use recovery::recover_shared_cancel;
 use relay_admission::managed_images::{Prepared, Recovery, SubjectUpdate};
-const PREFIX: &str = "cancel_v1_";
+const FORMAT: IntentFormat<'static> = IntentFormat::new("cancel_v1_", "runtime-native-stop/1");
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +43,7 @@ impl Pointer {
     }
     fn effect(&self) -> Result<String, RuntimeError> {
         Ok(hash(
-            &serde_json::to_vec(&("runtime-native-stop/1", self))
+            &serde_json::to_vec(&(FORMAT.domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
@@ -134,19 +135,11 @@ impl Intent {
         Ok(())
     }
     fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal("runtime-native-stop/1", self)?;
-        let encoded = format!("{PREFIX}{}", STANDARD.encode(bytes));
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(encoded)
+        FORMAT.seal(&runtime.custody, self)
     }
 }
 pub(crate) fn cancel_intent(prepared: &Prepared) -> bool {
-    prepared
-        .intent
-        .as_deref()
-        .is_some_and(|value| value.starts_with(PREFIX))
+    FORMAT.recognizes(prepared)
 }
 pub(crate) async fn cancel_commitments(
     runtime: &RuntimeAuthority,

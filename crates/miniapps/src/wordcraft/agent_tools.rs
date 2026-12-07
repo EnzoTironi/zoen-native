@@ -20,7 +20,7 @@ pub fn command(tool: &str, value: &Value) -> Result<ParsedCommand, String> {
     if !recognizes(tool) {
         return Err("Unsupported document operation".into());
     }
-    if crate::deckcraft::agent_tools::canonical_json(value)
+    if types::canonical_json(value)
         .map_err(|_| "Invalid document arguments")?
         .len()
         > 32 * 1024

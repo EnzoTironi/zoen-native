@@ -1,5 +1,5 @@
 use super::*;
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+use crate::retained_intent::IntentFormat;
 
 fn intent_subject(deployment: &RuntimeDeployment) -> String {
     format!(
@@ -14,14 +14,7 @@ impl ManagedRuntime {
         runtime: &RuntimeAuthority,
         signed: &SignedOwnerPolicy,
     ) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime
-            .custody
-            .seal(&intent_subject(&self.deployment), signed)?;
-        let encoded = STANDARD.encode(bytes);
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(encoded)
+        IntentFormat::new("", &intent_subject(&self.deployment)).seal(&runtime.custody, signed)
     }
 
     pub(super) fn retained_policy(
@@ -29,20 +22,8 @@ impl ManagedRuntime {
         runtime: &RuntimeAuthority,
         prepared: &Prepared,
     ) -> Result<SignedOwnerPolicy, RuntimeError> {
-        let encoded = prepared
-            .intent
-            .as_ref()
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        let bytes = STANDARD
-            .decode(encoded)
-            .map_err(|_| RuntimeError::InvalidBinding)?;
-        let signed: SignedOwnerPolicy =
-            runtime
-                .custody
-                .open(&intent_subject(&self.deployment), None, &bytes)?;
+        let signed: SignedOwnerPolicy = IntentFormat::new("", &intent_subject(&self.deployment))
+            .open(&runtime.custody, prepared)?;
         let digest = policy_digest(&signed)?;
         let [update] = prepared.subject_updates.as_slice() else {
             return Err(RuntimeError::RestoreUnreconciled);

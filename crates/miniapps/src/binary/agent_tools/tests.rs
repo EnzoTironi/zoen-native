@@ -60,6 +60,43 @@ fn binary_dispatch_keeps_deck_aliases_and_grid_artifact_bindings_distinct() {
 }
 
 #[test]
+fn persisted_binary_aliases_keep_their_encoding_and_tool_scope() {
+    let item = format!("it_grid_{}", "a".repeat(64));
+    let digest = "5b22155046f40118fbcb15d58896fdd2a44df9d5";
+    for tool in [
+        "read_deckcraft",
+        "read_gridcraft",
+        "read_wordcraft",
+        "read_photocraft",
+        "read_pdfcraft",
+    ] {
+        let alias = format!("{tool}__{digest}");
+        assert_eq!(model_name(tool, &item).as_deref(), Some(alias.as_str()));
+        assert!(is_model_name(&alias));
+        assert_eq!(
+            deckcraft::agent_tools::is_model_name(&alias),
+            tool == "read_deckcraft"
+        );
+        assert_eq!(
+            deckcraft::agent_tools::model_name(tool, &item).is_some(),
+            tool == "read_deckcraft"
+        );
+    }
+    for item in ["", "not/allowed", &"a".repeat(129)] {
+        assert!(model_name("read_deckcraft", item).is_none());
+    }
+    assert!(model_name("read_deckcraft", &"a".repeat(128)).is_some());
+    for alias in [
+        format!("other__{digest}"),
+        format!("read_deckcraft_{digest}"),
+        format!("read_deckcraft__{}", digest.to_uppercase()),
+        format!("read_deckcraft__{digest}0"),
+    ] {
+        assert!(!is_model_name(&alias));
+    }
+}
+
+#[test]
 fn word_tools_keep_exact_head_text_profile_and_actor_binding_closed() {
     let good = json!({"artifactId":"it_word_abc","version":3,"sha256":"a".repeat(64),"text":"Olá 日本語\n<&>\t"});
     assert_eq!(
@@ -156,4 +193,18 @@ fn rich_word_range_tools_bind_exact_styles_and_reject_ambiguous_commands() -> Re
     assert!(command("wordcraft_format_range", &edit).is_err());
     assert!(command("gridcraft_cell_set", &edit).is_err());
     Ok(())
+}
+
+#[test]
+fn tool_json_exports_keep_reviewed_argument_bytes() {
+    let input: Value =
+        serde_json::from_str(r#"{"z":[{"z":null,"a":"Café 🌙"},[3,2]],"a":1.0}"#).unwrap();
+    let original = input.to_string();
+    let expected = r#"{"a":1.0,"z":[{"a":"Café 🌙","z":null},[3,2]]}"#;
+    assert_eq!(canonical_json(&input).unwrap(), expected);
+    assert_eq!(
+        deckcraft::agent_tools::canonical_json(&input).unwrap(),
+        expected
+    );
+    assert_eq!(input.to_string(), original);
 }

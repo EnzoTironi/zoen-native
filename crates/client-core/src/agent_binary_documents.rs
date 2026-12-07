@@ -106,17 +106,10 @@ impl Engine {
         if !self.visible_message(entry) {
             return Err(denied());
         }
-        let EntryBody::Message {
-            text,
-            attaches,
-            reply,
-            marks,
-        } = &entry.body
-        else {
+        let EntryBody::Message { reply, .. } = &entry.body else {
             return Err(denied());
         };
-        if entry.author != serving || entry.author == me || marks.deleted || text.trim().is_empty()
-        {
+        if entry.author == me {
             return Err(denied());
         }
         if reply
@@ -127,14 +120,8 @@ impl Engine {
         {
             return Err(denied());
         }
-        let source_bytes = serde_json::to_vec(&(entry.id(), &entry.author, text, attaches, reply))
-            .map_err(|_| denied())?;
-        Ok((
-            device,
-            owner,
-            space.into(),
-            hex::encode(Sha256::digest(source_bytes)),
-        ))
+        let (_, source_sha) = entry.reviewed_tool_message(serving).ok_or_else(denied)?;
+        Ok((device, owner, space.into(), source_sha))
     }
     fn recheck_agent_binary_turn(&self, turn: &AgentBinaryTurn, write: bool) -> R<()> {
         let (device, owner, space, source_sha) = self.agent_binary_authority(

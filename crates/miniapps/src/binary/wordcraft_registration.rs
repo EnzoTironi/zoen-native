@@ -1,12 +1,8 @@
 //! Explicit build configuration gates the real, pinned WordCraft editor package.
-use super::{
-    resource::{self, RuntimePins},
-    Format,
-};
+use super::resource::{self, RuntimePins};
 use crate::{
-    tool,
-    wordcraft::{Document, APP, RESOURCE},
-    AppSpec,
+    wordcraft::{Document, APP, ENGINE_REVISION, RESOURCE},
+    AppSpec, ToolSpec,
 };
 use localization::{t, ts};
 use serde_json::{json, Value};
@@ -19,6 +15,9 @@ pub const MANIFEST: &str = match option_env!("ZOEN_WORDCRAFT_RESOURCE_MANIFEST_J
     None => include_str!("../../resources/wordcraft.manifest.json"),
 };
 const PINS: RuntimePins = RuntimePins {
+    id: APP,
+    resource_uri: RESOURCE,
+    revision: ENGINE_REVISION,
     module_file: "wordcraft.js",
     module_bytes: 80_480,
     module_sha: "d2406403c3e08dee7fd77087c79740efb937fa7652e2a29550341f906e69d160",
@@ -27,7 +26,7 @@ const PINS: RuntimePins = RuntimePins {
     wasm_sha: "e6d3d62dab284167e2dd1bf19de568420c89efb52128793d28550a10306f6c29",
 };
 pub fn valid_resource(html: &str, manifest: &str) -> bool {
-    resource::valid_resource(Format::Wordcraft, &PINS, html, manifest)
+    resource::valid_resource(&PINS, html, manifest)
 }
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
@@ -62,7 +61,7 @@ pub fn spec() -> Option<AppSpec> {
     if !available() {
         return None;
     }
-    let mut tools = vec![tool(
+    let mut tools = vec![ToolSpec::new(
         "create_wordcraft",
         ts("Criar documento", "Create document"),
         ts(
@@ -83,7 +82,7 @@ pub fn spec() -> Option<AppSpec> {
         "app_binary_abort",
         "app_binary_export_source",
     ] {
-        tools.push(tool(
+        tools.push(ToolSpec::new(
             name,
             name,
             "Artifact-scoped binary document transport.",
@@ -114,11 +113,8 @@ mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
     fn fixture() -> Value {
-        let base = format!(
-            "https://runtime.invalid/wordcraft/{}/",
-            Format::Wordcraft.revision()
-        );
-        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":Format::Wordcraft.revision(),"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
+        let base = format!("https://runtime.invalid/wordcraft/{ENGINE_REVISION}/");
+        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":ENGINE_REVISION,"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
     }
     #[test]
     fn word_factory_requires_exact_real_package_and_never_default_enables() {
@@ -145,6 +141,8 @@ mod tests {
     fn word_registration_refuses_wrong_engine_asset_hash_abi_and_permissions() {
         let good = fixture();
         for (path, value) in [
+            ("/id", json!("other")),
+            ("/resourceUri", json!("ui://another/artifact")),
             ("/runtimePackage/engine", json!("gridcraft")),
             ("/runtimePackage/revision", json!("foreign")),
             ("/runtimePackage/abi", json!("other")),

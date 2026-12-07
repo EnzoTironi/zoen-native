@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
+from ci_frontend_readers import material_readers, verified_manifests
 from ci_static_documents import validate as validate_static_documents
 from ci_ui_scope import ui_document_paths
 
@@ -134,9 +135,7 @@ def validate_frontend(base, head, ancestor, paths, photo_helper=False):
     disjoint = verified_disjoint_readers(base, head, paths)
     names = {PurePosixPath(path).name for path in paths}
     for tree in (base, head):
-        for path, expected in FRONTEND_CONTRACTS.items():
-            if hashlib.sha256(git("show", tree + ":" + path)).hexdigest() != expected:
-                raise ValueError("Frontend boundary contract drift: " + path)
+        verified = verified_manifests(tree, FRONTEND_CONTRACTS, RESOURCE_MANIFESTS)
         for path in paths:
             text = git("show", tree + ":" + path) if tree == head else None
             if text is not None and (b"\0" in text or not text.decode("utf-8")):
@@ -157,7 +156,7 @@ def validate_frontend(base, head, ancestor, paths, photo_helper=False):
         if manifests != set(RESOURCE_MANIFESTS):
             raise ValueError("Unknown or missing embedded-resource manifest")
         for path in RESOURCE_MANIFESTS:
-            data = json.loads(git("show", tree + ":" + path))
+            data = json.loads(verified[path])
             if not isinstance(data, dict):
                 raise ValueError("Invalid embedded-resource manifest: " + path)
             if path in SOURCE_BUNDLE_MANIFESTS:
@@ -174,7 +173,6 @@ def validate_frontend(base, head, ancestor, paths, photo_helper=False):
                 raise ValueError("Frontend source is an embedded-resource input: " + path)
         # Cross-boundary readers and shared JSON can be outside the Cargo
         # directories. Frontend-to-frontend imports remain in the app lane.
-        from ci_frontend_readers import material_readers
         readers = material_readers(git, regular_blob, base, head,
                                    frontend_reference_readers(tree, paths))
         for reader in readers:

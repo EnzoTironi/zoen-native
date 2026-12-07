@@ -147,24 +147,7 @@ func generateGlassMeshTemplate(
     let verticalSegments = max(2, cornerResolution / 2 + 1)
     let R = clampedRadius
 
-    func depthFactorsWithOuterBand(count: Int, band: CGFloat, maxRadius: CGFloat) -> [CGFloat] {
-        guard count > 0, maxRadius > 0 else { return [0, 1] }
-        let bandNorm = max(0, min(1, band / maxRadius))
-        let innerSegments = max(1, count - 1)
-        let innerMax = max(0, 1 - bandNorm)
-        var factors: [CGFloat] = (0...innerSegments).map { i in
-            innerMax * CGFloat(i) / CGFloat(innerSegments)
-        }
-        func appendUnique(_ value: CGFloat) {
-            if let last = factors.last, abs(last - value) < 1e-4 { return }
-            factors.append(value)
-        }
-        appendUnique(innerMax)
-        appendUnique(1.0)
-        return factors
-    }
-
-    let depthFactors = depthFactorsWithOuterBand(count: radialSteps, band: outerEdgeDistance, maxRadius: R)
+    let depthFactors = glassMeshDepthFactors(count: radialSteps, band: outerEdgeDistance, maxRadius: R)
     let angularFactors = (0...angularSteps).map { CGFloat($0) / CGFloat(angularSteps) }
     let outerToInner = depthFactors.reversed()
 

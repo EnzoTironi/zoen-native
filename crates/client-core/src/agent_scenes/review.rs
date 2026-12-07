@@ -1,5 +1,5 @@
 use super::*;
-use crate::{AgentRequestDto, AgentToolApprovalInput};
+use crate::{approvals::tool_review, AgentRequestDto, AgentToolApprovalInput};
 use types::TrustLevel;
 
 pub struct ApprovedSceneTurn {
@@ -31,16 +31,14 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version == 0
         || p.step >= 16
         || p.arguments_json.len() > tools::ARGUMENT_LIMIT
-        || p.continuation_json.len() > shared::CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
         return Err(invalid());
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
-    if miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
-        != p.arguments_json
-    {
+    if types::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
         return Err(invalid());
     }
     let action = match tools::parse(&p.canonical_tool, &args)? {
@@ -102,7 +100,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
     let Ok((ask, action)) = parsed(p) else {
         return false;
     };
-    let Some((source, inbound)) = shared::source_hash(state, space, &p.source, &p.serving) else {
+    let Some((source, inbound)) = state.tool_source_hashes(space, &p.source, &p.serving) else {
         return false;
     };
     let Some(item) = state.items.get(&p.artifact) else {
@@ -128,7 +126,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
         && req.item.is_none()
         && req.line.is_none()
         && req.action == ActionClass::Reversible
-        && req.detail == shared::review_detail(p, &app.title)
+        && req.detail == tool_review::review_detail(p, &app.title)
         && state.writer(space, &req.agent)
         && state.writer(space, &p.owner)
         && state.writer(space, &p.serving)
@@ -142,7 +140,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
 }
 pub(crate) fn intent(p: &ToolProposal) -> R<String> {
     let (ask, _) = parsed(p)?;
-    let canonical = miniapps::deckcraft::agent_tools::canonical_json(&json!([
+    let canonical = types::canonical_json(&json!([
         tools::REVISION,
         &ask["envelope"],
         &p.source,
@@ -210,8 +208,7 @@ impl Client {
             version: current.version,
             sha256: current.sha256,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::deckcraft::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: tools::REVISION.into(),
             continuation_json: input.continuation_json,
@@ -246,8 +243,8 @@ impl Client {
         let mut req = AgentRequest {
             id: types::new_id("rq")?,
             agent: current.actor_id.clone(),
-            title: shared::operation(&p.canonical_tool),
-            detail: shared::review_detail(&p, &current.title),
+            title: tool_review::operation(&p.canonical_tool),
+            detail: tool_review::review_detail(&p, &current.title),
             audience: "This conversation".into(),
             action: ActionClass::Reversible,
             content_hash: String::new(),
@@ -321,8 +318,7 @@ impl Client {
         let args = serde_json::to_value(command).map_err(|_| invalid())?;
         if p.schema != SCHEMA
             || p.canonical_tool != "replace_scene"
-            || p.arguments_json
-                != miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
+            || p.arguments_json != types::canonical_json(&args).map_err(|_| invalid())?
             || p.artifact != turn.snapshot.artifact_id
             || p.device != turn.device
             || p.owner != turn.owner

@@ -1,5 +1,5 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
-import providers from './config/identity-providers.json';
+import { publicConfig } from './src/public-config.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { androidFcmBuildConfiguration } from './src/notifications/build-config.ts';
@@ -38,13 +38,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       : null,
     config.android?.package,
   );
-  const googleIosClientId =
-    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() ?? providers.googleIosClientId;
-  const googleWebClientId =
-    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ?? providers.googleWebClientId;
-  const googleAndroidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim();
-  const appleServiceId = process.env.EXPO_PUBLIC_APPLE_SERVICE_ID?.trim();
-  const appleRedirectUri = process.env.EXPO_PUBLIC_APPLE_REDIRECT_URI?.trim();
+  const { auth, relayUrl } = publicConfig();
+  const { googleIosClientId } = auth;
   const plugins = [
     ...(config.plugins ?? []),
     './plugins/with-native-surfaces.cjs',
@@ -112,14 +107,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       ...(environmentIosPush ? { zoenPush: pushInput } : {}),
       ...(androidPush ? { zoenPush: { ...pushInput, android: androidPush } } : {}),
       zoenVoipWakeEnabled: iosPush !== null && process.env.ZOEN_IOS_VOIP_WAKE === '1',
-      zoenRelayUrl: process.env.EXPO_PUBLIC_ZOEN_RELAY_URL?.trim() || providers.relayUrl,
-      zoenAuth: {
-        googleIosClientId,
-        googleAndroidClientId,
-        googleWebClientId,
-        appleServiceId,
-        appleRedirectUri,
-      },
+      zoenRelayUrl: relayUrl,
+      zoenAuth: auth,
     },
   };
 };

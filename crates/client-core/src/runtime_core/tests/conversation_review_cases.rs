@@ -22,13 +22,12 @@ fn input(
                 .map(|event| event.client_id.clone())
         })
         .ok_or("source missing")?;
-    let (_, inbound) = crate::agent_binary_documents::tool_approvals::source_hash(
-        &f.core.engine.state,
-        SPACE,
-        &source,
-        &f.owner_profile.id,
-    )
-    .ok_or("source hash missing")?;
+    let (_, inbound) = f
+        .core
+        .engine
+        .state
+        .tool_source_hashes(SPACE, &source, &f.owner_profile.id)
+        .ok_or("source hash missing")?;
     let name = crate::agent_conversation_tools::TOOL;
     Ok(AgentToolApprovalInput {
         canonical_tool: name.into(), arguments: args.clone(),

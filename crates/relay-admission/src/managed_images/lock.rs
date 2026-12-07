@@ -22,7 +22,7 @@ impl ScopedLock {
     pub(super) fn unlock(&mut self) -> Result<(), AnchorError> {
         #[cfg(test)]
         super::faults::check(super::faults::Point::Unlock)?;
-        self.file.unlock().map_err(super::file::unavailable)?;
+        self.file.unlock().map_err(super::filesystem::unavailable)?;
         self.held = false;
         Ok(())
     }

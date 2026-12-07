@@ -54,8 +54,7 @@ fn invalid_or_rebound_image_payload_has_no_renderable_review() {
                 let mut args: serde_json::Value =
                     serde_json::from_str(&changed.arguments_json).unwrap();
                 args["definition"]["size"] = "1536x1024".into();
-                changed.arguments_json =
-                    miniapps::deckcraft::agent_tools::canonical_json(&args).unwrap();
+                changed.arguments_json = types::canonical_json(&args).unwrap();
                 changed.sha256 =
                     hex::encode(sha2::Sha256::digest(changed.arguments_json.as_bytes()));
             }

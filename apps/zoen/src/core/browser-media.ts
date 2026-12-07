@@ -43,6 +43,35 @@ export interface BrowserMediaHost {
   openFile(doc: FileDoc): Promise<Blob>;
 }
 
+/** Each driver owns its previews until explicit release or the originating session closes. */
+export class BrowserPreviewUrls {
+  private readonly owners = new Map<string, BrowserMediaHost>();
+  private readonly observed = new WeakSet<BrowserMediaHost>();
+
+  create(host: BrowserMediaHost, blob: Blob): string {
+    host.closed.throwIfAborted();
+    if (!this.observed.has(host)) {
+      this.observed.add(host);
+      host.closed.addEventListener(
+        'abort',
+        () => {
+          for (const [uri, owner] of this.owners) {
+            if (owner === host) this.release(uri);
+          }
+        },
+        { once: true },
+      );
+    }
+    const uri = URL.createObjectURL(blob);
+    this.owners.set(uri, host);
+    return uri;
+  }
+
+  release(uri: string): void {
+    if (this.owners.delete(uri)) URL.revokeObjectURL(uri);
+  }
+}
+
 let active: BrowserMediaHost | null = null;
 let activeController: AbortController | null = null;
 

@@ -62,6 +62,14 @@ fn fixture() -> Capture {
 fn legacy_json_bytes_digest_and_custody_binding_remain_exact() -> Result<(), RuntimeError> {
     let capture = fixture();
     let plain = serde_json::to_vec(&capture).map_err(|_| RuntimeError::InvalidBinding)?;
+    assert_eq!(
+        hash(&plain),
+        "aa0a06f5c985e724791891394f82100ea189e3b547923fce04166de04e296620"
+    );
+    assert_eq!(
+        capture.binding.digest()?,
+        "4b24c1933ce89b5bf7047a84622f177f676acd04cca69f0866db2710ee8e8182"
+    );
     assert_eq!(encode(&capture)?.as_slice(), plain);
     assert_eq!(digest(&capture)?, hash(&plain));
     let custody = Custody::new([7; 32], "codec-test".into());

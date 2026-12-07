@@ -79,15 +79,7 @@ impl Engine {
                     space_title: room.title.clone(),
                     member_id: id.clone(),
                     member: role.map(|_| person.clone()),
-                    role: role.map(|r| {
-                        match r {
-                            types::Role::Owner => "owner",
-                            types::Role::Admin => "admin",
-                            types::Role::Member => "member",
-                            types::Role::Reader => "reader",
-                        }
-                        .into()
-                    }),
+                    role: role.map(crate::dto::member_role_name),
                     state: if role.is_some() {
                         MemberActionState::Active
                     } else {

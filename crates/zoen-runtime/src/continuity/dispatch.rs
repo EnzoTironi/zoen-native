@@ -3,15 +3,15 @@
 mod inventory;
 mod recovery;
 use super::*;
+use crate::retained_intent::IntentFormat;
 use crate::{
     finance::{DispatchPermit, FreshClaim},
     Binding, VerifiedStep,
 };
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 pub(super) use inventory::commitments;
 use reservation::scope;
 use serde::{Deserialize, Serialize};
-const PREFIX: &str = "dispatch_v1_";
+const FORMAT: IntentFormat<'static> = IntentFormat::new("dispatch_v1_", "runtime-dispatch/1");
 
 // Only the known live FDB+SQL checkpoint path constructs this receipt. No Clone,
 // Deserialize or constructor from retained metadata; it is consumed once.
@@ -103,24 +103,16 @@ impl Intent {
     }
     fn effect(&self) -> Result<String, RuntimeError> {
         Ok(crate::hash(
-            &serde_json::to_vec(&("runtime-dispatch/1", self))
+            &serde_json::to_vec(&(FORMAT.domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
     fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal("runtime-dispatch/1", self)?;
-        let encoded = format!("{PREFIX}{}", STANDARD.encode(bytes));
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(encoded)
+        FORMAT.seal(&runtime.custody, self)
     }
 }
 pub(super) fn dispatch_intent(prepared: &Prepared) -> bool {
-    prepared
-        .intent
-        .as_deref()
-        .is_some_and(|v| v.starts_with(PREFIX))
+    FORMAT.recognizes(prepared)
 }
 impl RuntimeAuthority {
     pub(crate) async fn dispatch_verified_budget(

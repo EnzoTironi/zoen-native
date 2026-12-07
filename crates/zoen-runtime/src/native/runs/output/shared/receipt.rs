@@ -7,12 +7,11 @@ use crate::continuity::{inventory, ManagedRuntime};
 use record::Intent;
 pub(crate) use recovery::recover_shared_receipt;
 
-const PREFIX: &str = "native_receipt_v1_";
+use crate::retained_intent::IntentFormat;
+const FORMAT: IntentFormat<'static> =
+    IntentFormat::new("native_receipt_v1_", "runtime-native-receipt/1");
 pub(crate) fn shared_receipt_intent(prepared: &Prepared) -> bool {
-    prepared
-        .intent
-        .as_deref()
-        .is_some_and(|v| v.starts_with(PREFIX))
+    FORMAT.recognizes(prepared)
 }
 
 pub(in crate::native::runs::output) async fn activate(

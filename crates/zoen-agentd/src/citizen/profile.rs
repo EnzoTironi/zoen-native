@@ -31,6 +31,23 @@ impl Avatar {
     }
 }
 
+/// A new agent, as the Creator proposes it. Only the owner's device turns it into a
+/// citizen ([`approve_agent`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AgentSpec {
+    pub name: String,
+    pub handle: String,
+    pub glyph: String,
+    pub tint_hex: String,
+    pub definition: Definition,
+}
+
+impl AgentSpec {
+    pub fn avatar(&self) -> Avatar {
+        Avatar::hand_drawn(self.tint_hex.clone(), self.glyph.clone())
+    }
+}
+
 /// Live citizen: profile + certified device + definition + avatar.
 pub struct Citizen {
     pub profile: Identity,
@@ -101,7 +118,7 @@ pub struct CitizenRecord {
 pub fn approve_agent(
     owner: &Author,
     owner_person: &Identity,
-    spec: &super::AgentSpec,
+    spec: &AgentSpec,
 ) -> Result<Citizen, ClaimError> {
     claim_citizen(
         owner,

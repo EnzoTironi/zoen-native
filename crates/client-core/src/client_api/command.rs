@@ -1,3 +1,4 @@
+use super::chat_preferences_command::{ChatMuteInput, ChatMutedInput, ChatPrefsInput};
 use super::{
     page_size, Deserialize, PageBlockDto, RequestDecision, ToolRequestDecision, TrustLevelDto,
     UndoToken,
@@ -280,9 +281,9 @@ pub(super) enum Command {
         kind: crate::RecentAttachmentKind,
         reference: crate::RecentAttachmentReference,
     },
-    SetChatPrefs(super::chat_preferences_dispatch::ChatPrefsInput),
-    SetChatMute(super::chat_preferences_dispatch::ChatMuteInput),
-    SetChatMuted(super::chat_preferences_dispatch::ChatMutedInput),
+    SetChatPrefs(ChatPrefsInput),
+    SetChatMute(ChatMuteInput),
+    SetChatMuted(ChatMutedInput),
     ReplaceMessageMedia {
         input: protocol::message_media_edit::MessageMediaEdit,
     },

@@ -23,13 +23,6 @@ fn subject(run: &str, index: u8) -> String {
 fn key(execution: &Execution, run: &str, index: u8) -> Vec<u8> {
     execution.run(run, &format!("native-tool-decision/1/{index}"))
 }
-pub(crate) fn commitment(previous: &str, decision: &str) -> Result<String, RuntimeError> {
-    Ok(hash(
-        &serde_json::to_vec(&("runtime-capture-tool/1", previous, decision))
-            .map_err(|_| RuntimeError::InvalidBinding)?,
-    ))
-}
-
 fn tool_check(record: &RunRecord, call: &SearchCall<'_>) -> Result<gate::Check, RuntimeError> {
     let definition = record
         .request

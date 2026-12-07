@@ -41,7 +41,7 @@
       "file": "TelegramGlassMeshGeneration.swift",
       "upstreamPath": "submodules/TelegramUI/Components/MeshTransform/Sources/GenerateMesh.swift",
       "upstreamSHA256": "d5ba7e4da2bc2f82cbd61232024c6437499859a3bf7eba5c60dbd91fcbf53adc",
-      "adaptations": "Removed separate upstream module imports; renamed file-local bezierPoint to meshDisplacementBezierPoint to avoid collision with Display/Spring.swift when upstream modules are combined. Same equations/calls. Local source is mechanically separated by content, rendering, geometry, image or animation responsibility; original callable bodies, one owner/cache and upstream hashes are retained.",
+      "adaptations": "Removed separate upstream module imports; the mesh displacement uses the identical cubic evaluator in TelegramBezier.swift. Wireframe and cached meshes use the same radial sampling equations in TelegramGlassDisplacement.swift. The local split retains the upstream mesh cache, geometry and source hashes.",
       "localFiles": [
         "TelegramGlassMeshGeneration.swift",
         "TelegramGlassMeshTemplate.swift",
@@ -203,8 +203,8 @@
     },
     {
       "path": "TelegramGlassDisplacement.swift",
-      "sha256": "471b51f7ea59c231c3c7467b9764c8cbf4a0c989a765d6455a218291cd29ddf8",
-      "bytes": 5572
+      "sha256": "bd75208b890aad512c10b857897aa854cd5647690b4089cdf8d0336a4895ea38",
+      "bytes": 5091
     },
     {
       "path": "TelegramGlassLayerAnimation+Geometry.swift",
@@ -223,13 +223,13 @@
     },
     {
       "path": "TelegramGlassMeshGeneration.swift",
-      "sha256": "7d50a202100ba15551b967df3351f8614597d019b8a1c9d70876d4e4b1af5c4c",
-      "bytes": 14435
+      "sha256": "82b1ca176629f465d375ba1c1b584a289c9f6ecfcb2ac0156d67517ec07e1bcd",
+      "bytes": 13630
     },
     {
       "path": "TelegramGlassMeshTemplate.swift",
-      "sha256": "83154e2bd55b2ce1d1262213bcb07368ed7eb6048aa30258905ce2fe4089c7f1",
-      "bytes": 11627
+      "sha256": "01cbfbc29170225d1cd899c38d14659899eb28cded76704d3a0bc0d9c14956d2",
+      "bytes": 10932
     },
     {
       "path": "TelegramGlassTouchEffect.swift",

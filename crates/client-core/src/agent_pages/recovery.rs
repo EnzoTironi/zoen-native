@@ -6,7 +6,7 @@ use serde_json::Value;
 impl Client {
     /// Read-only continuation recovery. No cached text can grant a new write.
     pub fn recover_page_tool_results(&self, request: &str, steps_json: &str) -> R<String> {
-        if steps_json.len() > crate::agent_binary_documents::tool_approvals::CONTINUATION_LIMIT {
+        if steps_json.len() > types::MAX_TOOL_CONTINUATION_BYTES {
             return Err(invalid());
         }
         let mut steps: Value = serde_json::from_str(steps_json).map_err(|_| invalid())?;

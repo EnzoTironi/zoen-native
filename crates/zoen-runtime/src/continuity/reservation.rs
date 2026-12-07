@@ -3,12 +3,13 @@
 mod recovery;
 use super::*;
 use crate::finance::FreshClaim;
+use crate::retained_intent::IntentFormat;
 use crate::{Binding, VerifiedStep};
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
-const PREFIX: &str = "reserve_v1_";
-const CLAIM_PREFIX: &str = "claim_v1_";
-const WITNESS_PREFIX: &str = "witness_v1_";
+const RESERVE: IntentFormat<'static> = IntentFormat::new("reserve_v1_", "runtime-reservation/1");
+const CLAIM: IntentFormat<'static> = IntentFormat::new("claim_v1_", "runtime-financial-claim/1");
+const WITNESS: IntentFormat<'static> =
+    IntentFormat::new("witness_v1_", "runtime-financial-witness/1");
 enum Phase {
     Reserve,
     Claim,
@@ -33,49 +34,25 @@ struct Intent {
     witness_nonce: Option<String>,
 }
 impl Intent {
-    fn domain(&self) -> &'static str {
+    fn format(&self) -> IntentFormat<'static> {
         if self.witness_nonce.is_some() {
-            return "runtime-financial-witness/1";
-        }
-        if self.claim_nonce.is_some() {
-            "runtime-financial-claim/1"
+            WITNESS
+        } else if self.claim_nonce.is_some() {
+            CLAIM
         } else {
-            "runtime-reservation/1"
-        }
-    }
-    fn prefix(&self) -> &'static str {
-        if self.witness_nonce.is_some() {
-            return WITNESS_PREFIX;
-        }
-        if self.claim_nonce.is_some() {
-            CLAIM_PREFIX
-        } else {
-            PREFIX
+            RESERVE
         }
     }
     fn decode(runtime: &RuntimeAuthority, prepared: &Prepared) -> Result<Self, RuntimeError> {
-        let original = prepared
-            .intent
-            .as_deref()
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        let (prefix, domain) = if original.starts_with(WITNESS_PREFIX) {
-            (WITNESS_PREFIX, "runtime-financial-witness/1")
-        } else if original.starts_with(CLAIM_PREFIX) {
-            (CLAIM_PREFIX, "runtime-financial-claim/1")
+        let format = if WITNESS.recognizes(prepared) {
+            WITNESS
+        } else if CLAIM.recognizes(prepared) {
+            CLAIM
         } else {
-            (PREFIX, "runtime-reservation/1")
+            RESERVE
         };
-        let encoded = original
-            .strip_prefix(prefix)
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        let bytes = STANDARD
-            .decode(encoded)
-            .map_err(|_| RuntimeError::InvalidBinding)?;
-        let intent: Self = runtime.custody.open(domain, None, &bytes)?;
-        if intent.prefix() != prefix
+        let intent: Self = format.open(&runtime.custody, prepared)?;
+        if intent.format() != format
             || (intent.claim_nonce.is_some() && intent.witness_nonce.is_some())
             || intent
                 .claim_nonce
@@ -104,25 +81,16 @@ impl Intent {
     }
     fn effect(&self) -> Result<String, RuntimeError> {
         Ok(crate::hash(
-            &serde_json::to_vec(&(self.domain(), self))
+            &serde_json::to_vec(&(self.format().domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
     fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal(self.domain(), self)?;
-        let encoded = format!("{}{}", self.prefix(), STANDARD.encode(bytes));
-        if encoded.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(encoded)
+        self.format().seal(&runtime.custody, self)
     }
 }
 pub(super) fn financial_intent(prepared: &Prepared) -> bool {
-    prepared.intent.as_deref().is_some_and(|value| {
-        value.starts_with(PREFIX)
-            || value.starts_with(CLAIM_PREFIX)
-            || value.starts_with(WITNESS_PREFIX)
-    })
+    RESERVE.recognizes(prepared) || CLAIM.recognizes(prepared) || WITNESS.recognizes(prepared)
 }
 pub(super) async fn scope(
     runtime: &RuntimeAuthority,
@@ -375,8 +343,8 @@ impl RuntimeAuthority {
         );
         let decoded: Intent =
             serde_json::from_slice(&old).map_err(|_| RuntimeError::InvalidBinding)?;
-        assert_eq!(decoded.domain(), "runtime-reservation/1");
-        assert_eq!(decoded.prefix(), PREFIX);
+        assert_eq!(decoded.format().domain, "runtime-reservation/1");
+        assert_eq!(decoded.format().prefix, "reserve_v1_");
         assert_eq!(
             decoded.effect()?,
             crate::hash(

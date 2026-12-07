@@ -55,8 +55,9 @@ backend configuration and the required `npm run check` validation.
 For shared Rust validation, use the pinned CI toolchain:
 
 ```sh
-rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
-export RUSTUP_TOOLCHAIN=1.99.1
+RUSTUP_TOOLCHAIN=$(cat "$(git rev-parse --show-toplevel)/scripts/rust-version")
+export RUSTUP_TOOLCHAIN
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
 cargo fmt --all --check
 ```
 

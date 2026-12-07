@@ -71,7 +71,8 @@ Python API: `stylize(img, kind, seed, frames, k, crop, preset) -> (frames, meta)
 
 | File | What |
 |---|---|
-| `zoen_style.py` | the reusable style module (no I/O except exports) |
+| `zoen_style.py` | deterministic CPU rendering of ink, washes and paper |
+| `zoen_assets.py` | stable seeds, dark stills, WebP, APNG and FFmpeg exports |
 | `zoen_art.py` | **the single CLI entry point** (base image in, stills, loops and metadata out) |
 | `build_set.py` | builds the whole avatars-v1 set from `jobs.json`, plus contact sheets and the grid video |
 | `jobs.json` | the 48 subjects, tags and prompts behind avatars-v1 |
@@ -79,6 +80,15 @@ Python API: `stylize(img, kind, seed, frames, k, crop, preset) -> (frames, meta)
 | `package_xcode.py` | builds `../avatars-v1/xcode/AvatarV1/` (asset catalog with 64 pt 1x/2x/3x stills, WebP heroes and loops, Manifest.json) |
 | `compare_presets.py` | renders `../compare-v1-vs-vivid.png` (A = v1, B = v1-vivid, 64 and 32 pt, light and dark) |
 | `gen_base.py` | provider adapter: Pollinations (model `sana`), anonymous. Tried first and dropped: rate-limited (HTTP 402), weaker style, watermark |
+
+For Python callers, the renderer returns ordered Pillow frames and a metadata dictionary. The first frame supplies the still image.
+
+```python
+from zoen_style import stylize, export_asset
+
+frames, meta = stylize(image, kind="agent", seed=7, crop=0.985)
+files = export_asset(frames, meta, "out/", "agent-fox-traveler")
+```
 
 ## Provenance of avatars-v1 base art
 

@@ -1,83 +1,17 @@
 use super::{
-    budget, edit, error, find, initialize_block, line, line_hash, string, BlockKind, Container,
-    ExpectedLine, LoroMap, LoroText, LoroValue, Node, Page, PlanCommand, PlanError, PlanLine,
-    Result, ValueOrContainer,
+    admission::unused_id, block_position, error, find, initialize_block, line, line_hash,
+    set_budget, set_line_fields, set_text, BlockKind, ExpectedLine, LoroMap, Node, Page,
+    PlanCommand, PlanError, PlanLine, Result,
 };
 
-pub(super) fn set_budget(map: &LoroMap, value: Option<i64>) -> Result<()> {
-    if budget(map)? != value {
-        map.insert(
-            "budget_cents",
-            value.map_or(LoroValue::Null, LoroValue::I64),
-        )
-        .map_err(error)?;
-    }
-    Ok(())
-}
-
-pub(super) fn block_map(page: &Page, index: usize) -> Result<LoroMap> {
-    match page.blocks_list().get(index) {
-        Some(ValueOrContainer::Container(Container::Map(m))) => Ok(m),
-        _ => Err(error("invalid block map")),
-    }
-}
-
-pub(super) fn block_position(page: &Page, id: &str) -> Result<Option<usize>> {
-    for i in 0..page.blocks_list().len() {
-        if string(&block_map(page, i)?, "id")? == id {
-            return Ok(Some(i));
-        }
-    }
-    Ok(None)
-}
-
-pub(super) fn text_container(map: &LoroMap) -> Result<LoroText> {
-    match map.get("text") {
-        Some(ValueOrContainer::Container(Container::Text(t))) => Ok(t),
-        _ => Err(error("invalid rich text container")),
-    }
-}
-
-// Deterministic scalar-index edit, preserving source bytes including CRLF/U+2028.
-pub(super) fn set_text(text: &LoroText, target: &str) -> Result<()> {
-    let before: Vec<_> = text.to_string().chars().collect();
-    let after: Vec<_> = target.chars().collect();
-    let prefix = before
-        .iter()
-        .zip(&after)
-        .take_while(|(a, b)| a == b)
-        .count();
-    let suffix = before[prefix..]
-        .iter()
-        .rev()
-        .zip(after[prefix..].iter().rev())
-        .take_while(|(a, b)| a == b)
-        .count();
-    let remove = before.len() - prefix - suffix;
-    if remove > 0 {
-        text.delete(prefix, remove).map_err(error)?;
-    }
-    let add: String = after[prefix..after.len() - suffix].iter().collect();
-    if !add.is_empty() {
-        text.insert(prefix, &add).map_err(error)?;
-    }
-    Ok(())
-}
-
-pub(super) fn check_line(node: &Node, expected: &ExpectedLine) -> Result<PlanLine> {
+fn check_line(node: &Node, expected: &ExpectedLine) -> Result<()> {
     let value = line(node)?;
     if let ExpectedLine::Hash(hash) = expected {
         if line_hash(&value)? != *hash {
             return Err(PlanError::StaleLine);
         }
     }
-    Ok(value)
-}
-
-pub(super) fn new_block_id() -> Result<String> {
-    let mut bytes = [0; 16];
-    getrandom::getrandom(&mut bytes).map_err(error)?;
-    Ok(hex::encode(bytes))
+    Ok(())
 }
 
 pub(super) fn apply_command(
@@ -101,20 +35,11 @@ pub(super) fn apply_command(
             patch,
         } => {
             let node = find(nodes, &block)?;
-            let previous = check_line(node, &expected)?;
-            if let Some(cost) = patch.cost_cents {
-                if cost < 0 {
-                    return Err(error("new cost cannot be negative"));
-                }
-                if cost != previous.cost_cents {
-                    node.map.insert("cost_cents", cost).map_err(error)?;
-                }
+            check_line(node, &expected)?;
+            if patch.cost_cents.is_some_and(|cost| cost < 0) {
+                return Err(error("new cost cannot be negative"));
             }
-            if let Some(done) = patch.done {
-                if done != previous.done {
-                    node.map.insert("done", done).map_err(error)?;
-                }
-            }
+            set_line_fields(&node.map, patch.cost_cents, patch.done)?;
             if let Some(text) = patch.text {
                 set_text(&node.text, &text)?;
             }
@@ -143,7 +68,7 @@ pub(super) fn apply_command(
                 .iter()
                 .position(|n| n.kind == BlockKind::Section)
                 .map_or(nodes.len(), |i| start + 1 + i);
-            let id = edit::unused_id(page)?;
+            let id = unused_id(page)?;
             let line = PlanLine {
                 id: format!("ln_{id}"),
                 text: text.clone(),
@@ -155,7 +80,7 @@ pub(super) fn apply_command(
             return Ok(Some(id));
         }
         PlanCommand::AddSection { title } => {
-            let id = edit::unused_id(page)?;
+            let id = unused_id(page)?;
             let map = list
                 .insert_container(list.len(), LoroMap::new())
                 .map_err(error)?;

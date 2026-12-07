@@ -6,7 +6,6 @@ mod recovery;
 mod reference;
 use super::*;
 use crate::FinancialState;
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 pub(super) use inventory::commitments;
 pub(super) use record::capture_intent;
 use record::{Intent, Original, Pointer, Source};

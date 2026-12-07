@@ -1,11 +1,12 @@
 //! Existing financial-reference keys, not another ledger or execution right.
 use crate::continuity::{Prepared, SubjectUpdate};
 use crate::finance::Finance;
+use crate::retained_intent::IntentFormat;
 use crate::{RuntimeAuthority, RuntimeError};
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
 use sqlx::{Postgres, Transaction};
-const PREFIX: &str = "financial_ack_v1_";
+const FORMAT: IntentFormat<'static> =
+    IntentFormat::new("financial_ack_v1_", "runtime-financial-ack/1");
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Record {
@@ -95,36 +96,18 @@ impl Intent {
     }
     pub(super) fn effect(&self) -> Result<String, RuntimeError> {
         Ok(crate::hash(
-            &serde_json::to_vec(&("runtime-financial-ack/1", self))
+            &serde_json::to_vec(&(FORMAT.domain, self))
                 .map_err(|_| RuntimeError::InvalidBinding)?,
         ))
     }
     pub(super) fn seal(&self, runtime: &RuntimeAuthority) -> Result<String, RuntimeError> {
-        let (_, bytes) = runtime.custody.seal("runtime-financial-ack/1", self)?;
-        let value = format!("{PREFIX}{}", STANDARD.encode(bytes));
-        if value.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        Ok(value)
+        FORMAT.seal(&runtime.custody, self)
     }
     pub(super) fn decode(
         runtime: &RuntimeAuthority,
         prepared: &Prepared,
     ) -> Result<Self, RuntimeError> {
-        let value = prepared
-            .intent
-            .as_deref()
-            .and_then(|v| v.strip_prefix(PREFIX))
-            .ok_or(RuntimeError::RestoreUnreconciled)?;
-        if value.len() > 16_384 {
-            return Err(RuntimeError::EvidenceTooLarge);
-        }
-        let bytes = STANDARD
-            .decode(value)
-            .map_err(|_| RuntimeError::InvalidBinding)?;
-        let intent: Self = runtime
-            .custody
-            .open("runtime-financial-ack/1", None, &bytes)?;
+        let intent: Self = FORMAT.open(&runtime.custody, prepared)?;
         intent.record.validate(runtime)?;
         if intent.capture.subject != intent.record.subject()? || intent.capture.previous.is_none() {
             return Err(RuntimeError::RestoreUnreconciled);
@@ -139,8 +122,5 @@ impl Intent {
     }
 }
 pub(in crate::continuity) fn ack_intent(prepared: &Prepared) -> bool {
-    prepared
-        .intent
-        .as_deref()
-        .is_some_and(|v| v.starts_with(PREFIX))
+    FORMAT.recognizes(prepared)
 }

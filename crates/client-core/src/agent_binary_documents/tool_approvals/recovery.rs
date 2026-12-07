@@ -12,7 +12,7 @@ impl Client {
         worker_binding: &str,
         steps_json: &str,
     ) -> R<String> {
-        if steps_json.len() > CONTINUATION_LIMIT {
+        if steps_json.len() > types::MAX_TOOL_CONTINUATION_BYTES {
             return Err(malformed());
         }
         let mut steps: Value = serde_json::from_str(steps_json).map_err(|_| malformed())?;

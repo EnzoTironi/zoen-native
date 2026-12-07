@@ -145,7 +145,7 @@ fn partial_consumption_is_retained_and_cannot_be_reissued() -> TestResult {
     let digest = publish_digest(&configured.namespace, &envelope)?;
     let checkpoint = commit(&mut writer, &digest)?;
     let path = home.0.join("effects").join(format!("{digest}.json"));
-    super::super::file::options().open(&path)?;
+    super::super::filesystem::options().open(&path)?;
     assert!(writer
         .reader()
         .consume_publish(&checkpoint, &envelope)

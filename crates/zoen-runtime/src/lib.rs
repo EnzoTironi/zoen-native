@@ -3,7 +3,10 @@
 mod admission;
 #[cfg(test)]
 use admission::FixtureStep;
-use admission::{Binding, Capture, Session, VerifiedStep};
+use admission::{Session, VerifiedStep};
+mod binding;
+use binding::Binding;
+use capture_codec::Capture;
 mod capture_codec;
 mod continuity;
 mod custody;
@@ -12,6 +15,7 @@ mod finance;
 mod image_host;
 mod image_tasks;
 mod managed_images;
+mod retained_intent;
 pub use image_host::{
     ImageHostConfig, ImageHostProgress, ImageRuntimeHost, OwnerPolicyInstallation,
 };
@@ -43,7 +47,7 @@ use std::sync::{
     Arc, Mutex,
 };
 use zoen_models::{
-    Admission, AdmissionError, AttemptContext, DispatchAuthority, DispatchRequest, GatewayConfig,
+    Admission, AdmissionError, DispatchAuthority, DispatchRequest, GatewayConfig,
     ModelAttemptResult, ModelGateway, ModelRequest,
 };
 

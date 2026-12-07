@@ -1,11 +1,8 @@
 //! Explicit build configuration gates the real, pinned GridCraft editor package.
-use super::{
-    resource::{self, RuntimePins},
-    Format,
-};
+use super::resource::{self, RuntimePins};
 use crate::{
-    gridcraft::{Document, APP, RESOURCE},
-    tool, AppSpec,
+    gridcraft::{Document, APP, ENGINE_REVISION, RESOURCE},
+    AppSpec, ToolSpec,
 };
 use localization::{t, ts};
 use serde_json::{json, Value};
@@ -18,6 +15,9 @@ pub const MANIFEST: &str = match option_env!("ZOEN_GRIDCRAFT_RESOURCE_MANIFEST_J
     None => include_str!("../../resources/gridcraft.manifest.json"),
 };
 const PINS: RuntimePins = RuntimePins {
+    id: APP,
+    resource_uri: RESOURCE,
+    revision: ENGINE_REVISION,
     module_file: "gridcraft-web-c79d78db09183721.js",
     module_bytes: 78_601,
     module_sha: "c79d78db09183721f5c6c5554f0e7a3b92457b5a6455c1162125bab82ba0c83d",
@@ -26,7 +26,7 @@ const PINS: RuntimePins = RuntimePins {
     wasm_sha: "916c894df62ffbe0d3313f95e452a6d6fb9a371b0c0c15aef9929bbaa83f43cc",
 };
 pub fn valid_resource(html: &str, manifest: &str) -> bool {
-    resource::valid_resource(Format::Gridcraft, &PINS, html, manifest)
+    resource::valid_resource(&PINS, html, manifest)
 }
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
@@ -61,7 +61,7 @@ pub fn spec() -> Option<AppSpec> {
     if !available() {
         return None;
     }
-    let mut tools = vec![tool(
+    let mut tools = vec![ToolSpec::new(
         "create_gridcraft",
         ts("Criar planilha", "Create spreadsheet"),
         ts(
@@ -82,7 +82,7 @@ pub fn spec() -> Option<AppSpec> {
         "app_binary_abort",
         "app_binary_export_source",
     ] {
-        tools.push(tool(
+        tools.push(ToolSpec::new(
             name,
             name,
             "Artifact-scoped binary document transport.",
@@ -113,11 +113,8 @@ mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
     fn fixture() -> Value {
-        let base = format!(
-            "https://runtime.invalid/gridcraft/{}/",
-            Format::Gridcraft.revision()
-        );
-        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":Format::Gridcraft.revision(),"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
+        let base = format!("https://runtime.invalid/gridcraft/{ENGINE_REVISION}/");
+        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":ENGINE_REVISION,"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
     }
     #[test]
     fn real_seed_and_exact_package_are_required_before_discovery() {
@@ -135,10 +132,7 @@ mod tests {
     #[test]
     fn retired_deferred_focus_package_cannot_enable_grid() {
         let mut old = fixture();
-        let base = format!(
-            "https://runtime.invalid/gridcraft/{}/",
-            Format::Gridcraft.revision()
-        );
+        let base = format!("https://runtime.invalid/gridcraft/{ENGINE_REVISION}/");
         old["runtimePackage"]["module"] = json!({
             "url": format!("{base}gridcraft-web-dab23e6ef6507ebe.js"),
             "bytes": 77_935,
@@ -156,10 +150,7 @@ mod tests {
     #[test]
     fn retired_hit_target_package_cannot_enable_grid() {
         let mut old = fixture();
-        let base = format!(
-            "https://runtime.invalid/gridcraft/{}/",
-            Format::Gridcraft.revision()
-        );
+        let base = format!("https://runtime.invalid/gridcraft/{ENGINE_REVISION}/");
         old["runtimePackage"]["module"] = json!({
             "url": format!("{base}gridcraft-web-342b01fb13fdf007.js"),
             "bytes": 78_601,
@@ -177,10 +168,7 @@ mod tests {
     #[test]
     fn retired_precompact_editor_cannot_enable_grid() {
         let mut old = fixture();
-        let base = format!(
-            "https://runtime.invalid/gridcraft/{}/",
-            Format::Gridcraft.revision()
-        );
+        let base = format!("https://runtime.invalid/gridcraft/{ENGINE_REVISION}/");
         old["runtimePackage"]["wasm"] = json!({
             "url": format!("{base}gridcraft-web-80130caca86e70d2_bg.wasm"),
             "bytes": 20_251_661,
@@ -192,10 +180,7 @@ mod tests {
     #[test]
     fn retired_input_freezing_autosave_package_cannot_enable_grid() {
         let mut old = fixture();
-        let base = format!(
-            "https://runtime.invalid/gridcraft/{}/",
-            Format::Gridcraft.revision()
-        );
+        let base = format!("https://runtime.invalid/gridcraft/{ENGINE_REVISION}/");
         old["runtimePackage"]["wasm"] = json!({
             "url": format!("{base}gridcraft-web-1364ea2f1b8e3fe5_bg.wasm"),
             "bytes": 20_353_598,
@@ -208,6 +193,9 @@ mod tests {
     fn forged_package_identity_or_guest_network_permissions_cannot_enable_grid() {
         let good = fixture();
         for (path, value) in [
+            ("/id", json!("other")),
+            ("/resourceUri", json!("ui://another/artifact")),
+            ("/runtimePackage/revision", json!("foreign")),
             ("/runtimePackage/engine", json!("deckcraft")),
             ("/runtimePackage/module/sha256", json!("0".repeat(64))),
             ("/runtimePackage/wasm/bytes", json!(1)),

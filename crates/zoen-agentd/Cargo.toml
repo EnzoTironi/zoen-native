@@ -11,7 +11,7 @@ types.workspace = true
 event-log.workspace = true
 gate.workspace = true
 # Model gateway boundary; cheap-tier chat uses this when a provider is configured.
-zoen-models = { path = "../zoen-models" }
+zoen-models.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Executes Cloudflare's actual Pages header engine, including detachment and redirects.
+import { wranglerPorts } from "./expo-web-processes.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -18,18 +18,6 @@ const cli = [
 ].find((file) => file && existsSync(file));
 if (!cli) throw new Error("Run with Wrangler on PATH, or set WRANGLER_CLI to its executable.");
 
-async function freePort() {
-  const server = createServer();
-  await new Promise((accept, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", accept);
-  });
-  const port = server.address().port;
-  await new Promise((accept, reject) =>
-    server.close((error) => (error ? reject(error) : accept())),
-  );
-  return port;
-}
 const fixture = await mkdtemp(join(tmpdir(), "zoen-pages-headers-"));
 let child;
 let exited;
@@ -45,7 +33,7 @@ try {
   );
   await writeFile(join(site, "404.html"), "<!doctype html><title>Missing</title>Missing");
   await writeFile(join(site, "core/worker.js"), "self.onmessage = () => {};");
-  const [port, inspector] = await Promise.all([freePort(), freePort()]);
+  const [port, inspector] = await wranglerPorts();
   let output = "";
   child = spawn(
     process.execPath,

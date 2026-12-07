@@ -1,5 +1,6 @@
 //! Review/decision metadata and the native capsule activate in one shared journal.
 use super::*;
+use crate::continuity::capture_commitment::CaptureRefinement;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,7 +97,7 @@ impl SharedToolDecision {
             || effect != prepared.effect_digest
             || self.update.subject != capture_subject(&record, &capture)?
             || self.update.next
-                != commitment(
+                != CaptureRefinement::ToolDecision.apply(
                     self.update
                         .previous
                         .as_deref()
@@ -317,7 +318,7 @@ impl LiveToolDecision<'_> {
             expires,
             update: SubjectUpdate {
                 subject,
-                next: commitment(&previous, &stored.digest)?,
+                next: CaptureRefinement::ToolDecision.apply(&previous, &stored.digest)?,
                 previous: Some(previous),
             },
         })

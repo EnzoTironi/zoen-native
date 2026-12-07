@@ -17,7 +17,7 @@ use tokio::{
 };
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::{i18n, link::Pending, CoreError};
+use crate::{i18n, link::Pending, net::PickupSigning, CoreError};
 
 pub(super) type PickupFuture = Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send>>;
 pub(super) type PickupFactory = Box<dyn FnOnce() -> PickupFuture + Send>;
@@ -402,12 +402,6 @@ pub(crate) struct PickupKey {
     id: u64,
 }
 
-pub(crate) trait PickupSigning {
-    fn check(&self) -> Result<(), String>;
-    fn id(&self) -> Result<String, String>;
-    fn sign(&self, message: &[u8]) -> Result<String, String>;
-}
-
 impl PickupSigning for PickupKey {
     fn check(&self) -> Result<(), String> {
         self.control.check(self.id).map_err(|e| e.to_string())
@@ -427,21 +421,6 @@ impl PickupSigning for PickupKey {
             .map_err(|e| e.to_string())?
             .signer
             .sign(message))
-    }
-}
-
-// Existing raw transport/deadline tests remain unchanged. Production has only
-// PickupKey's revocable implementation; it cannot use an unowned Signer.
-#[cfg(test)]
-impl PickupSigning for Signer {
-    fn check(&self) -> Result<(), String> {
-        Ok(())
-    }
-    fn id(&self) -> Result<String, String> {
-        Ok(Signer::id(self))
-    }
-    fn sign(&self, message: &[u8]) -> Result<String, String> {
-        Ok(Signer::sign(self, message))
     }
 }
 

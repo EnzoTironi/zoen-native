@@ -4,7 +4,7 @@
 mod refusal;
 pub use refusal::PublishRefusal;
 
-use super::file::{options, regular, sync_directory, unavailable};
+use super::filesystem::{options, regular, sync_directory, unavailable};
 use super::{AnchorError, AnchorReader, Checkpoint, GenerationGuard};
 use protocol::{ClientFrame, Envelope};
 use serde::{Deserialize, Serialize};
@@ -169,7 +169,7 @@ impl AnchorReader {
     }
 
     fn read_publish(&self, effect: &str) -> Result<Record, AnchorError> {
-        if !super::state::digest(effect) {
+        if !super::digest::digest(effect) {
             return Err(AnchorError::Invalid);
         }
         let path = self.effect_directory()?.join(format!("{effect}.json"));
@@ -203,7 +203,7 @@ impl AnchorReader {
             || event_log::sha256_hex(
                 &serde_json::to_vec(&prepared).map_err(|_| AnchorError::Invalid)?,
             ) != record.checkpoint_record_digest
-            || !super::state::digest(&record.wire_digest)
+            || !super::digest::digest(&record.wire_digest)
         {
             return Err(AnchorError::Unreconciled);
         }

@@ -7,8 +7,8 @@ import {
 } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ExpoCargoArtifacts } from './expo-cargo-artifacts.mjs';
-import { androidCargoTooling, androidTargets, ndkArguments } from './expo-android-cargo-proxy.mjs';
+import { androidCargoTooling, ExpoCargoArtifacts } from './expo-cargo-artifacts.mjs';
+import { androidTargets, ndkArguments } from './expo-android-cargo-proxy.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const moduleRoot = join(root, 'apps/zoen/modules/zoen-core');

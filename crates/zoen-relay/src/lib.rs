@@ -49,6 +49,7 @@ use axum::{
     serve::ListenerExt,
     Router,
 };
+use relay_admission::portable::MAX_FRAME_BYTES;
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
 #[derive(Clone, Debug)]
@@ -416,7 +417,7 @@ async fn ws(
 ) -> axum::response::Response {
     // Frames are small; the default 128 KiB read and write buffers per socket would cost a
     // million connections 256 GB of reserved memory. Both still grow for a large sync batch.
-    ws.max_message_size(session::MAX_FRAME)
+    ws.max_message_size(MAX_FRAME_BYTES)
         .read_buffer_size(SOCKET_BUFFER)
         .write_buffer_size(SOCKET_BUFFER)
         .on_upgrade(move |socket| session::run(socket, st, ip))

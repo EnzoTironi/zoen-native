@@ -78,6 +78,25 @@ async fn refresh(f: &Fixture) -> Result<bool, RuntimeError> {
         .map(|progress| progress.caught_up)
 }
 pub(in crate::tests) async fn run() -> TestResult {
+    // Each phase releases its debug poll frame before the next fixture opens.
+    let phases: [crate::tests::journeys::Phase; 9] = [
+        || Box::pin(maintenance()),
+        || Box::pin(discovery_race::run()),
+        || Box::pin(discovery::run()),
+        || Box::pin(cancellation::run()),
+        || Box::pin(reservation::run()),
+        || Box::pin(claims::run()),
+        || Box::pin(claims::race()),
+        || Box::pin(dispatch::run()),
+        || Box::pin(capture::run()),
+    ];
+    for phase in phases {
+        phase().await?;
+    }
+    Ok(())
+}
+
+async fn maintenance() -> TestResult {
     for fault in [0, 90, 91, 92] {
         let mut f = Fixture::with_shared_runtime().await?;
         f.grant("shared-source-owner").await?;
@@ -150,12 +169,5 @@ pub(in crate::tests) async fn run() -> TestResult {
         f.finish().await;
         println!("shared native maintenance fault {fault}: original bootstrap/MLS packages/source cursor share policy anchor, cold exact recovery, valid old native root rejected despite unchanged detector pair, zero provider/financial claims PASS");
     }
-    Box::pin(discovery_race::run()).await?;
-    Box::pin(discovery::run()).await?;
-    Box::pin(cancellation::run()).await?;
-    Box::pin(reservation::run()).await?;
-    Box::pin(claims::run()).await?;
-    Box::pin(dispatch::run()).await?;
-    Box::pin(capture::run()).await?;
     Ok(())
 }

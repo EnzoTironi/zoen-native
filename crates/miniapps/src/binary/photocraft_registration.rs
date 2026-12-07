@@ -1,11 +1,8 @@
 //! Explicit build configuration gates the real, pinned PhotoCraft editor package.
-use super::{
-    resource::{self, RuntimePins},
-    Format,
-};
+use super::resource::{self, RuntimePins};
 use crate::{
-    photocraft::{Document, APP, RESOURCE},
-    tool, AppSpec,
+    photocraft::{Document, APP, ENGINE_REVISION, RESOURCE},
+    AppSpec, ToolSpec,
 };
 use localization::{t, ts};
 use serde_json::{json, Value};
@@ -18,6 +15,9 @@ pub const MANIFEST: &str = match option_env!("ZOEN_PHOTOCRAFT_RESOURCE_MANIFEST_
     None => include_str!("../../resources/photocraft.manifest.json"),
 };
 const PINS: RuntimePins = RuntimePins {
+    id: APP,
+    resource_uri: RESOURCE,
+    revision: ENGINE_REVISION,
     module_file: "photocraft.js",
     module_bytes: 158764,
     module_sha: "b2e2968f4dc9b55be26c9da07ea5c23d5a03612d658ede1058d4c38388455ac8",
@@ -26,7 +26,7 @@ const PINS: RuntimePins = RuntimePins {
     wasm_sha: "25a4ebfcef19d0527fa8ea340a89b81b6da24908eb781c3d62318e2c216a8592",
 };
 pub fn valid_resource(html: &str, manifest: &str) -> bool {
-    resource::valid_resource(Format::Photocraft, &PINS, html, manifest)
+    resource::valid_resource(&PINS, html, manifest)
 }
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
@@ -61,7 +61,7 @@ pub fn spec() -> Option<AppSpec> {
     if !available() {
         return None;
     }
-    let mut tools = vec![tool(
+    let mut tools = vec![ToolSpec::new(
         "create_photocraft",
         ts("Criar imagem", "Create image"),
         ts(
@@ -82,7 +82,7 @@ pub fn spec() -> Option<AppSpec> {
         "app_binary_abort",
         "app_binary_export_source",
     ] {
-        tools.push(tool(
+        tools.push(ToolSpec::new(
             name,
             name,
             "Artifact-scoped binary document transport.",
@@ -113,11 +113,8 @@ mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
     fn fixture() -> Value {
-        let base = format!(
-            "https://runtime.invalid/photocraft/{}/",
-            Format::Photocraft.revision()
-        );
-        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":Format::Photocraft.revision(),"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
+        let base = format!("https://runtime.invalid/photocraft/{ENGINE_REVISION}/");
+        json!({"id":APP,"resourceUri":RESOURCE,"mimeType":crate::MIME,"bytes":HTML.len(),"sha256":format!("{:x}",Sha256::digest(HTML.as_bytes())),"capabilities":[],"allowedDomains":[],"linkDomains":[],"permissions":{},"csp":{"connectDomains":[],"resourceDomains":[],"frameDomains":[],"baseUriDomains":[]},"runtimePackage":{"schema":1,"engine":APP,"revision":ENGINE_REVISION,"abi":"zoen-host-v1","module":{"url":format!("{base}{}",PINS.module_file),"bytes":PINS.module_bytes,"sha256":PINS.module_sha,"mime":"text/javascript"},"wasm":{"url":format!("{base}{}",PINS.wasm_file),"bytes":PINS.wasm_bytes,"sha256":PINS.wasm_sha,"mime":"application/wasm"}}})
     }
     #[test]
     fn photo_factory_requires_exact_real_package_and_never_default_enables() {
@@ -144,6 +141,8 @@ mod tests {
     fn photo_registration_refuses_wrong_engine_asset_hash_abi_and_permissions() {
         let good = fixture();
         for (path, value) in [
+            ("/id", json!("other")),
+            ("/resourceUri", json!("ui://another/artifact")),
             ("/runtimePackage/engine", json!("gridcraft")),
             ("/runtimePackage/revision", json!("foreign")),
             ("/runtimePackage/abi", json!("other")),

@@ -5,20 +5,7 @@ pub(crate) async fn recover_shared_cancel(
     managed: &mut ManagedRuntime,
     prepared: &Prepared,
 ) -> Result<(), RuntimeError> {
-    let encoded = prepared
-        .intent
-        .as_deref()
-        .and_then(|value| value.strip_prefix(PREFIX))
-        .ok_or(RuntimeError::RestoreUnreconciled)?;
-    if encoded.len() > 16_384 {
-        return Err(RuntimeError::EvidenceTooLarge);
-    }
-    let bytes = STANDARD
-        .decode(encoded)
-        .map_err(|_| RuntimeError::InvalidBinding)?;
-    let intent: Intent = runtime
-        .custody
-        .open("runtime-native-stop/1", None, &bytes)?;
+    let intent: Intent = FORMAT.open(&runtime.custody, prepared)?;
     if prepared.retirement
         || prepared.effect_digest != intent.pointer.effect()?
         || prepared.subject_updates != [intent.pointer.update()?]

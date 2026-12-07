@@ -1,4 +1,5 @@
 use super::*;
+use loro::{JsonMapOp, JsonOpContent};
 
 #[test]
 fn forged_known_seed_operation_is_refused_before_a_collision_can_hide_it() {

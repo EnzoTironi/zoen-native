@@ -1,12 +1,15 @@
 import { t } from '../i18n/index.ts';
-import { getBrowserMediaHost, type BrowserMediaHost } from '../core/browser-media.ts';
+import {
+  BrowserPreviewUrls,
+  getBrowserMediaHost,
+  type BrowserMediaHost,
+} from '../core/browser-media.ts';
 import { MAX_PROFILE_PHOTO_BYTES, type ProfilePhotoDriver } from './types.ts';
 
 export function createBrowserProfilePhotoDriver(
   resolveHost = getBrowserMediaHost,
 ): ProfilePhotoDriver {
-  const owned = new Map<string, BrowserMediaHost>();
-  const observed = new WeakSet<BrowserMediaHost>();
+  const previews = new BrowserPreviewUrls();
   function current(host: BrowserMediaHost, ownerId: string, deviceId: string) {
     if (
       host.closed.aborted ||
@@ -15,21 +18,6 @@ export function createBrowserProfilePhotoDriver(
       host.deviceId !== deviceId
     )
       throw new Error(t('profile.sessionChanged'));
-  }
-  function observe(host: BrowserMediaHost) {
-    if (observed.has(host)) return;
-    observed.add(host);
-    host.closed.addEventListener(
-      'abort',
-      () => {
-        for (const [uri, owner] of owned)
-          if (owner === host) {
-            URL.revokeObjectURL(uri);
-            owned.delete(uri);
-          }
-      },
-      { once: true },
-    );
   }
   return {
     async save(profile) {
@@ -81,7 +69,6 @@ export function createBrowserProfilePhotoDriver(
     async materialize(ownerId, deviceId, identityId, expectedSha256) {
       const host = resolveHost();
       current(host, ownerId, deviceId);
-      observe(host);
       const photo = await host.profilePhoto(identityId, expectedSha256);
       current(host, ownerId, deviceId);
       if (
@@ -91,14 +78,14 @@ export function createBrowserProfilePhotoDriver(
         !['image/jpeg', 'image/png', 'image/heic', 'image/webp'].includes(photo.mime)
       )
         throw new Error(t('profile.photoMismatch'));
-      const uri = URL.createObjectURL(
+      const uri = previews.create(
+        host,
         new Blob([Uint8Array.from(photo.bytes)], { type: photo.mime }),
       );
-      owned.set(uri, host);
       return { uri, identityId, sha256: expectedSha256, mime: photo.mime };
     },
     async release(uri) {
-      if (owned.delete(uri)) URL.revokeObjectURL(uri);
+      previews.release(uri);
     },
   };
 }

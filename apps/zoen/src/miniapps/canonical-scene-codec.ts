@@ -1,9 +1,10 @@
 import { sha256 } from '@noble/hashes/sha2.js';
-import {
-  MAX_CANONICAL_SCENE_BYTES,
-  CANONICAL_SCENE_CHUNK_BYTES,
-  type CanonicalSceneDoc,
-} from './canonical-scene.ts';
+import type { AppDocumentDto } from '../core/generated/AppDocumentDto';
+
+export type CanonicalSceneDoc = Readonly<AppDocumentDto>;
+export const CANONICAL_SCENE_CHUNK_BYTES = 196_608;
+export const MAX_CANONICAL_SCENE_BYTES = 16 * 1024 * 1024;
+
 export const token = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 export const digest = (value: unknown): value is string =>

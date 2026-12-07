@@ -5,7 +5,7 @@ import { cp, lstat, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:f
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { cargoTooling, ExpoCargoArtifacts, managedAppResourceInputs } from './expo-cargo-artifacts.mjs';
+import { androidCargoTooling, cargoTooling, ExpoCargoArtifacts, managedAppResourceInputs } from './expo-cargo-artifacts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const moduleRoot = join(root, 'apps/zoen/modules/zoen-core');
@@ -177,13 +177,7 @@ async function sourceInputs() {
     ...cargoTooling.map((name) => join(root, 'scripts', name)),
     ...(platform === 'android'
       ? [
-          ...[
-            'build-android-core.sh',
-            'android-core-contract.py',
-            'fix-android-uniffi-callbacks.py',
-            'expo-android-guarded.mjs',
-            'expo-android-cargo-proxy.mjs',
-          ].map((name) => join(root, 'scripts', name)),
+          ...androidCargoTooling.map((name) => join(root, 'scripts', name)),
           join(moduleRoot, 'android/uniffi.toml'),
         ]
       : []),

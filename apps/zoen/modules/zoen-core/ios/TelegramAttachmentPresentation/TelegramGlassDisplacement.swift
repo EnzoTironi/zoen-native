@@ -3,56 +3,27 @@
 import Foundation
 import UIKit
 
-private func a(_ a1: CGFloat, _ a2: CGFloat) -> CGFloat
-{
-    return 1.0 - 3.0 * a2 + 3.0 * a1
-}
+func glassMeshDepthFactors(count: Int, band: CGFloat, maxRadius: CGFloat) -> [CGFloat] {
+    guard count > 0, maxRadius > 0 else { return [0, 1] }
+    let bandNorm = max(0, min(1, band / maxRadius))
 
-private func b(_ a1: CGFloat, _ a2: CGFloat) -> CGFloat
-{
-    return 3.0 * a2 - 6.0 * a1
-}
+    // Evenly distribute inner rings up to (1 - bandNorm), then insert the outer strip edge and 1.0.
+    let innerSegments = max(1, count - 1)
+    let innerMax = max(0, 1 - bandNorm)
 
-private func c(_ a1: CGFloat) -> CGFloat
-{
-    return 3.0 * a1
-}
-
-private func calcBezier(_ t: CGFloat, _ a1: CGFloat, _ a2: CGFloat) -> CGFloat
-{
-    return ((a(a1, a2)*t + b(a1, a2))*t + c(a1)) * t
-}
-
-private func calcSlope(_ t: CGFloat, _ a1: CGFloat, _ a2: CGFloat) -> CGFloat
-{
-    return 3.0 * a(a1, a2) * t * t + 2.0 * b(a1, a2) * t + c(a1)
-}
-
-private func getTForX(_ x: CGFloat, _ x1: CGFloat, _ x2: CGFloat) -> CGFloat {
-    var t = x
-    var i = 0
-    while i < 4 {
-        let currentSlope = calcSlope(t, x1, x2)
-        if currentSlope == 0.0 {
-            return t
-        } else {
-            let currentX = calcBezier(t, x1, x2) - x
-            t -= currentX / currentSlope
-        }
-        
-        i += 1
+    var factors: [CGFloat] = (0...innerSegments).map { i in
+        innerMax * CGFloat(i) / CGFloat(innerSegments)
     }
-    
-    return t
-}
 
-private func meshDisplacementBezierPoint(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ x: CGFloat) -> CGFloat
-{
-    var value = calcBezier(getTForX(x, x1, x2), y1, y2)
-    if value >= 0.997 {
-        value = 1.0
+    func appendUnique(_ value: CGFloat) {
+        if let last = factors.last, abs(last - value) < 1e-4 { return }
+        factors.append(value)
     }
-    return value
+
+    appendUnique(innerMax)
+    appendUnique(1.0)
+
+    return factors
 }
 
 /// Bezier control points for displacement easing curve
@@ -169,7 +140,7 @@ public func computeDisplacement(
     // Apply bezier easing to vector magnitude, preserving direction
     let mag = hypot(dx, dy)
     if mag > 0 {
-        let newMag = meshDisplacementBezierPoint(bezier.x1, bezier.y1, bezier.x2, bezier.y2, mag)
+        let newMag = bezierPoint(bezier.x1, bezier.y1, bezier.x2, bezier.y2, mag)
         let scale = newMag / mag
         dx *= scale
         dy *= scale

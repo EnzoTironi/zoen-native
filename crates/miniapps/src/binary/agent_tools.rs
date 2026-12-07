@@ -7,9 +7,10 @@ use crate::photocraft::agent_tools as photocraft_tools;
 mod gridcraft_tools;
 #[path = "../wordcraft/agent_tools.rs"]
 mod wordcraft_tools;
-pub use deckcraft::agent_tools::{canonical_json, Definition, ParsedCommand};
+use crate::binary::tool_alias;
+pub use deckcraft::agent_tools::{Definition, ParsedCommand};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
+pub use types::canonical_json;
 
 pub fn format(tool: &str) -> Option<Format> {
     if deckcraft::agent_tools::recognizes(tool) {
@@ -67,30 +68,10 @@ pub fn is_read(tool: &str) -> bool {
     )
 }
 pub fn model_name(tool: &str, item: &str) -> Option<String> {
-    if format(tool) == Some(Format::Deckcraft) {
-        return deckcraft::agent_tools::model_name(tool, item);
-    }
-    let digest = format!("{:x}", Sha256::digest(item.as_bytes()));
-    let name = format!("{tool}__{}", &digest[..40]);
-    (matches!(
-        format(tool),
-        Some(Format::Gridcraft | Format::Wordcraft | Format::Photocraft | Format::Pdfcraft)
-    ) && !item.is_empty()
-        && item.len() <= 128
-        && item
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-        && name.len() <= 64)
-        .then_some(name)
+    tool_alias::model_name(tool, item, recognizes)
 }
 pub fn is_model_name(name: &str) -> bool {
-    name.rsplit_once("__").is_some_and(|(tool, digest)| {
-        recognizes(tool)
-            && digest.len() == 40
-            && digest
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
+    tool_alias::is_model_name(name, recognizes)
 }
 
 #[cfg(test)]

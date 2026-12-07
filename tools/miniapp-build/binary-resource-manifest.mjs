@@ -6,15 +6,22 @@ import { fileURLToPath } from "node:url";
 import { parseRuntimePackage } from "../../apps/zoen/src/miniapps/runtime-package.ts";
 import { binaryEditorFormat } from "../../apps/zoen/src/miniapps/binary-formats.ts";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-export async function buildBinaryResourceManifest(editor, [runtimePath, assetsPath, outputPath]) {
+export async function buildBinaryResourceManifest(
+  editor,
+  [runtimePath, assetsPath, outputPath],
+  { name = editor, seedPath, revisionError = "The configured binary engine revision changed" } = {},
+) {
   const format = binaryEditorFormat(editor);
   if (!runtimePath || !assetsPath || !outputPath)
     throw Error(
       "Usage: node build-resource-manifest.mjs VERIFIED_RUNTIME_JSON SEALED_ASSET_DIRECTORY OUTPUT_JSON",
     );
   const runtimePackage = parseRuntimePackage(JSON.parse(await readFile(runtimePath, "utf8")));
-  if (runtimePackage.engine !== format.id || runtimePackage.revision !== format.engineRevision)
-    throw Error("The configured binary engine revision changed");
+  const revision = seedPath
+    ? JSON.parse(await readFile(seedPath, "utf8")).upstream
+    : format.engineRevision;
+  if (runtimePackage.engine !== format.id || runtimePackage.revision !== revision)
+    throw Error(revisionError);
   const directory = await realpath(assetsPath);
   for (const asset of [runtimePackage.module, runtimePackage.wasm]) {
     const path = resolve(directory, basename(new URL(asset.url).pathname));
@@ -31,7 +38,7 @@ export async function buildBinaryResourceManifest(editor, [runtimePath, assetsPa
   const html = await readFile(resolve(root, `crates/miniapps/resources/generated/${editor}.html`));
   const manifest = {
     id: editor,
-    name: editor,
+    name,
     resourceUri: format.resourceUri,
     mimeType: "text/html;profile=mcp-app",
     capabilities: [],

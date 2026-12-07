@@ -215,6 +215,7 @@ class ScopeTests(unittest.TestCase):
 
     def test_manifest_lock_config_tools_unknown_and_mixed_inputs_require_full(self):
         for path in ["Cargo.lock", ".cargo/config.toml", "notes.txt", "stray/unknown.rs", "scripts/build-expo-core.mjs",
+                     "scripts/rust-version", "scripts/ci-install-rust.sh",
                      "services/relay/build.rs", "services/relay/Cargo.toml"]:
             with self.subTest(path=path):
                 self.repo.write(path, "changed unknown input\n")

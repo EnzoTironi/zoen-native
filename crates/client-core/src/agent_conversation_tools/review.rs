@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    agent_binary_documents::tool_approvals as shared, engine::Engine, AgentRequestDto,
-    AgentToolApprovalInput,
-};
+use crate::{approvals::tool_review, engine::Engine, AgentRequestDto, AgentToolApprovalInput};
 use types::{ActionClass, AgentRequest, EventBody, ToolProposal};
 
 /// Rust-only permit. Every use checks current signed authority again.
@@ -89,8 +86,7 @@ impl Engine {
             artifact: String::new(),
             version: 0,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::binary::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: REVISION.into(),
             continuation_json: input.continuation_json,
@@ -134,7 +130,7 @@ impl Engine {
         let mut req = AgentRequest {
             id: types::new_id("rq")?,
             agent: actor.clone(),
-            title: shared::operation(TOOL),
+            title: tool_review::operation(TOOL),
             detail: format!(
                 "“{}”\n{} · {} {}",
                 query.query,

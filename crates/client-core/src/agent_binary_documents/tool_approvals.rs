@@ -13,7 +13,6 @@ use types::{
     ToolProposal, TrustLevel,
 };
 
-pub(crate) const CONTINUATION_LIMIT: usize = 128 * 1024;
 const REQUEST_LIFETIME_MS: i64 = 15 * 60 * 1000;
 fn sha(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -93,14 +92,14 @@ fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version == 0
         || p.step >= 16
         || p.arguments_json.len() > 32 * 1024
-        || p.continuation_json.len() > CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
         return Err(malformed());
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| malformed())?;
-    if agent_tools::canonical_json(&args).map_err(|_| malformed())? != p.arguments_json
+    if types::canonical_json(&args).map_err(|_| malformed())? != p.arguments_json
         || args["artifactId"].as_str() != Some(p.artifact.as_str())
     {
         return Err(malformed());
@@ -134,34 +133,6 @@ fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
     }
     Ok((ask, command))
 }
-pub(crate) fn source_hash(
-    state: &State,
-    space: &str,
-    source: &str,
-    serving: &str,
-) -> Option<(String, String)> {
-    let entry = state
-        .spaces
-        .get(space)?
-        .entries
-        .iter()
-        .find(|entry| entry.id() == source)?;
-    let EntryBody::Message {
-        text,
-        attaches,
-        reply,
-        marks,
-    } = &entry.body
-    else {
-        return None;
-    };
-    if entry.author != serving || marks.deleted || text.trim().is_empty() {
-        return None;
-    }
-    let bytes = serde_json::to_vec(&(entry.id(), &entry.author, text, attaches, reply)).ok()?;
-    Some((sha(&bytes), sha(text.as_bytes())))
-}
-
 pub(crate) fn command_intent(p: &ToolProposal, action: Option<&Value>) -> R<String> {
     Ok(sha(&serde_json::to_vec(&(
         &p.artifact,
@@ -187,98 +158,6 @@ pub(crate) fn mutation_id(p: &ToolProposal, intent: &str) -> String {
     };
     format!("{prefix}_{intent}")
 }
-pub(crate) fn operation(tool: &str) -> String {
-    use crate::i18n::t;
-    match tool {
-        "search_conversation_history" => t("Buscar na conversa", "Search conversation"),
-        "read_scene" => t("Ler desenho", "Read drawing"),
-        "replace_scene" => t("Editar desenho", "Edit drawing"),
-        "create_site" => t("Criar site", "Create Site"),
-        "read_site" => t("Ler site", "Read Site"),
-        "replace_site_source" => t("Atualizar site", "Update Site"),
-        "generate_image" => t("Criar imagem", "Create image"),
-        "read_page" => t("Ler página", "Read Page"),
-        "create_gridcraft" => t("Criar planilha", "Create spreadsheet"),
-        "create_photocraft" => t("Criar imagem", "Create image"),
-        "create_pdfcraft" => t("Criar PDF", "Create PDF"),
-        "read_pdfcraft" => t("Ler PDF", "Read PDF"),
-        "pdfcraft_edit" => t("Editar PDF", "Edit PDF"),
-        "read_photocraft" => t("Ler imagem", "Read image"),
-        "photocraft_transform" => t("Transformar imagem", "Transform image"),
-        "create_wordcraft" => t("Criar documento", "Create document"),
-        "read_wordcraft" => t("Ler documento", "Read document"),
-        "wordcraft_text_replace" => t("Substituir texto", "Replace text"),
-        "wordcraft_edit_range" => t("Editar trecho", "Edit range"),
-        "wordcraft_format_range" => t("Formatar trecho", "Format range"),
-        "create_deckcraft" => t("Criar apresentação", "Create presentation"),
-        "replace_page_block" => t("Substituir bloco da página", "Replace Page block"),
-        "read_gridcraft" => t("Ler planilha", "Read spreadsheet"),
-        "gridcraft_cell_set" => t("Alterar célula", "Set cell"),
-        "read_deckcraft" => t("Ler apresentação", "Read presentation"),
-        "deckcraft_text_set" => t("Substituir texto", "Replace shape text"),
-        "deckcraft_slide_notes" => t("Atualizar notas do slide", "Update slide notes"),
-        "deckcraft_shape_insert" => t("Inserir uma forma", "Insert a shape"),
-        "deckcraft_slide_new" => t("Inserir um slide", "Insert a slide"),
-        _ => t("Ação incompatível", "Unsupported action"),
-    }
-}
-pub(crate) fn review_detail(p: &ToolProposal, title: &str) -> String {
-    let args: Value = serde_json::from_str(&p.arguments_json).unwrap_or(Value::Null);
-    let heading = format!("{} · v{}", title, p.version);
-    match p.canonical_tool.as_str() {
-        "read_scene" => heading,
-        "replace_scene" => format!(
-            "{}\n{}",
-            heading,
-            args["sceneJson"].as_str().unwrap_or_default()
-        ),
-        "read_page" => heading,
-        "replace_page_block" => format!(
-            "{}\n{}\n{}\n{}\n{}",
-            heading,
-            crate::i18n::t("Antes", "Before"),
-            args["before"]["text"].as_str().unwrap_or_default(),
-            crate::i18n::t("Depois", "After"),
-            args["after"]["text"].as_str().unwrap_or_default()
-        ),
-        "read_deckcraft" | "read_gridcraft" | "read_wordcraft" | "read_photocraft"
-        | "read_pdfcraft" => heading,
-        "wordcraft_edit_range" | "wordcraft_format_range" => format!(
-            "{}\n{}:{} → {}:{}\n{}",
-            heading,
-            args["range"]["start"]["paragraph"],
-            args["range"]["start"]["offset"],
-            args["range"]["end"]["paragraph"],
-            args["range"]["end"]["offset"],
-            if p.canonical_tool == "wordcraft_format_range" {
-                args["format"].to_string()
-            } else {
-                args["text"].as_str().unwrap_or_default().to_owned()
-            }
-        ),
-        "photocraft_transform" => format!(
-            "{}\n{}",
-            heading,
-            args["action"].as_str().unwrap_or_default()
-        ),
-        "pdfcraft_edit" => format!("{}\n{}", heading, args["action"]),
-        "gridcraft_cell_set" => format!(
-            "{}\n{}!{}\n{}",
-            heading,
-            args["sheet"].as_str().unwrap_or_default(),
-            args["cell"].as_str().unwrap_or_default(),
-            args["input"].as_str().unwrap_or_default()
-        ),
-        "deckcraft_slide_new" => format!(
-            "{}\n{}\n{}",
-            heading,
-            args["title"].as_str().unwrap_or_default(),
-            args["body"].as_str().unwrap_or_default()
-        ),
-        _ => format!("{}\n{}", heading, args["text"].as_str().unwrap_or_default()),
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod tests;
 

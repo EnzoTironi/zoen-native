@@ -13,7 +13,6 @@ mod packages;
 mod runs;
 mod service;
 pub(crate) use runs::output::ReplyOutputCheck;
-pub(crate) use runs::reviews::commitment as tool_decision_commitment;
 mod source;
 pub(crate) use image_tasks::ImageStep;
 pub use image_tasks::{
@@ -25,9 +24,7 @@ mod storage;
 pub(crate) use runs::output::shared_receipt::{recover_shared_receipt, shared_receipt_intent};
 #[cfg(test)]
 pub(crate) use runs::output::FreshOutputNamespace;
-pub(crate) use runs::output::{
-    associate_capture, publication_commitment, retained_model_state, ReplyOutputScope,
-};
+pub(crate) use runs::output::{associate_capture, retained_model_state, ReplyOutputScope};
 pub(crate) use runs::{
     cancel_commitments, cancel_intent, recover_shared_cancel, CleanupAcquisition, CleanupStep,
     ReplyStep,

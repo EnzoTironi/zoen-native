@@ -1,24 +1,16 @@
 //! Review and removal use the existing log/outbox, never a second membership store.
 use super::{t, CoreError, Engine, Event, EventBody, Role, SpaceKind, R};
+use crate::dto::member_role_name;
 use crate::{MemberActionState, SpaceMemberContext};
 use sha2::{Digest, Sha256};
 
-pub(super) fn changed() -> CoreError {
+fn changed() -> CoreError {
     CoreError::Forbidden {
         reason: t(
             "o participante ou o acesso à conversa mudou",
             "the member or conversation access changed",
         ),
     }
-}
-pub(super) fn role_name(role: Role) -> String {
-    match role {
-        Role::Owner => "owner",
-        Role::Admin => "admin",
-        Role::Member => "member",
-        Role::Reader => "reader",
-    }
-    .into()
 }
 impl Engine {
     /// Return the last confirmed event affecting this member's access.
@@ -102,7 +94,7 @@ impl Engine {
                         && row.event.author == identity
                         && row.event.device.as_deref() == Some(device)
                     {
-                        pending_role = Some(role_name(*role));
+                        pending_role = Some(member_role_name(*role));
                     }
                 }
                 EventBody::MemberRemoved { identity: target } => {
@@ -241,7 +233,7 @@ impl Engine {
             space_title: room.title.clone(),
             member_id: member.into(),
             member: person,
-            role: target_role.map(role_name),
+            role: target_role.map(member_role_name),
             state,
             can_remove,
             can_manage_members,
@@ -313,6 +305,35 @@ impl Engine {
             &choice.role,
         )
     }
+    /// Role and current account/device/member cuts are rechecked under one lock.
+    /// Neither a queued projection nor an old exact response is a new assignment.
+    pub(crate) fn set_member_role_reviewed(
+        &mut self,
+        space: &str,
+        member: &str,
+        identity: &str,
+        device: &str,
+        revision: &str,
+        role: &str,
+    ) -> R<SpaceMemberContext> {
+        let current = self.space_member_context(space, member, identity, device)?;
+        if !current
+            .role_options
+            .iter()
+            .any(|choice| choice.role == role && choice.revision == revision)
+        {
+            return Err(changed());
+        }
+        let desired = match role {
+            "member" => Role::Member,
+            "reader" => Role::Reader,
+            "admin" => Role::Admin,
+            _ => return Err(changed()),
+        };
+        self.add_member(space, member, desired)?;
+        self.space_member_context(space, member, identity, device)
+    }
+
     pub(crate) fn member_candidates(
         &self,
         space: &str,

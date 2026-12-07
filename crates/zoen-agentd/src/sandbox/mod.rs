@@ -1,7 +1,7 @@
 //! The sandbox interface (ADR 0028 §4). Backends: [`fake`] for unit tests, [`gvisor`] as the
 //! P0 stand-in (and the no-KVM fallback), Firecracker nodes in P1, Fly Machines for staging.
 
-use crate::router::Tier;
+use crate::manifest::Tier;
 use async_trait::async_trait;
 use bytes::Bytes;
 use std::time::Duration;

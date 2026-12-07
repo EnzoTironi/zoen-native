@@ -19,22 +19,22 @@ name = "zoen-reply-host"
 path = "src/reply_host_main.rs"
 
 [dependencies]
-protocol = { path = "../protocol" }
-zoen-relay = { path = "../zoen-relay" }
+protocol.workspace = true
+zoen-relay.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres"] }
-relay-admission = { path = "../relay-admission" }
+relay-admission.workspace = true
 async-nats = "0.50"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-zoen-runtime = { path = "../zoen-runtime" }
-zoen-models = { path = "../zoen-models" }
+zoen-runtime.workspace = true
+zoen-models.workspace = true
 event-log.workspace = true
-device-link = { path = "../device-link" }
+device-link.workspace = true
 serde.workspace = true
 getrandom.workspace = true
 foundationdb = { version = "0.11", default-features = false, features = ["fdb-7_3", "embedded-fdb-include"] }
-client-core = { path = "../client-core" }
-zoen-agentd = { path = "../zoen-agentd" }
-types = { path = "../types" }
+client-core.workspace = true
+zoen-agentd.workspace = true
+types.workspace = true
 gate.workspace = true
 base64 = "0.22"
 ed25519-dalek.workspace = true
@@ -49,12 +49,12 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signa
 documents.workspace = true
 serde.workspace = true
 # Journeys run the scripted brain and fault points; production builds never have them.
-zoen-agentd = { path = "../zoen-agentd", features = ["scripted"] }
+zoen-agentd = { workspace = true, features = ["scripted"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 store.workspace = true
 hkdf.workspace = true
 async-nats = "0.50"
-event-log = { path = "../event-log" }
+event-log.workspace = true
 serde_json = "1"
 rusqlite.workspace = true
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }

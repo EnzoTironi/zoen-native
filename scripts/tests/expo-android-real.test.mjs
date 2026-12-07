@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { androidCargoTooling, androidTargets, ndkArguments } from '../expo-android-cargo-proxy.mjs';
-import { cargoTooling } from '../expo-cargo-artifacts.mjs';
+import { androidTargets, ndkArguments } from '../expo-android-cargo-proxy.mjs';
+import { androidCargoTooling, cargoTooling } from '../expo-cargo-artifacts.mjs';
 
 const execute = promisify(execFile);
 const source = resolve(dirname(fileURLToPath(import.meta.url)), '../..');

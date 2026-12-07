@@ -1,9 +1,8 @@
 //! Build-provided runtime identity gates the existing catalog/resource/install path.
 //! No endpoint, account, storage location or network authority is supplied by a document.
-#[cfg(test)]
-use super::ENGINE_REVISION;
-use super::{Document, APP, RESOURCE};
-use crate::{tool, AppSpec};
+use super::{Document, APP, ENGINE_REVISION, RESOURCE};
+use crate::binary::resource::{self, RuntimePins};
+use crate::{AppSpec, ToolSpec};
 use localization::{t, ts};
 use serde_json::{json, Value};
 #[cfg(test)]
@@ -27,20 +26,19 @@ const MODULE_SHA: &str = "5b943f9b5e13bc8dce876193f2ced1b608efc74fc5643ca2b272bd
 const WASM_FILE: &str = "deckcraft-web-92fbceced94572b6_bg.wasm";
 const WASM_BYTES: u64 = 36_382_433;
 const WASM_SHA: &str = "7dc44c1c30356964b737cff936900f949ceadc4082db19555435eeea9b29def1";
+const PINS: RuntimePins = RuntimePins {
+    id: APP,
+    resource_uri: RESOURCE,
+    revision: ENGINE_REVISION,
+    module_file: MODULE_FILE,
+    module_bytes: MODULE_BYTES,
+    module_sha: MODULE_SHA,
+    wasm_file: WASM_FILE,
+    wasm_bytes: WASM_BYTES,
+    wasm_sha: WASM_SHA,
+};
 pub fn valid_resource(html: &str, manifest: &str) -> bool {
-    crate::binary::resource::valid_resource(
-        crate::binary::Format::Deckcraft,
-        &crate::binary::resource::RuntimePins {
-            module_file: MODULE_FILE,
-            module_bytes: MODULE_BYTES,
-            module_sha: MODULE_SHA,
-            wasm_file: WASM_FILE,
-            wasm_bytes: WASM_BYTES,
-            wasm_sha: WASM_SHA,
-        },
-        html,
-        manifest,
-    )
+    resource::valid_resource(&PINS, html, manifest)
 }
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
@@ -78,7 +76,7 @@ pub fn spec() -> Option<AppSpec> {
     if !available() {
         return None;
     }
-    let mut tools = vec![tool(
+    let mut tools = vec![ToolSpec::new(
         "create_deckcraft",
         ts("Criar apresentação", "Create presentation"),
         ts(
@@ -99,7 +97,7 @@ pub fn spec() -> Option<AppSpec> {
         "app_binary_abort",
         "app_binary_export_source",
     ] {
-        tools.push(tool(
+        tools.push(ToolSpec::new(
             name,
             name,
             "Artifact-scoped binary document transport.",
@@ -163,6 +161,8 @@ mod tests {
         absent.as_object_mut().unwrap().remove("runtimePackage");
         assert!(!valid_resource(html, &absent.to_string()));
         let cases = [
+            ("/id", json!("other")),
+            ("/runtimePackage/engine", json!("gridcraft")),
             ("/runtimePackage/revision", json!("0".repeat(40))),
             ("/runtimePackage/wasm/sha256", json!("0".repeat(64))),
             ("/runtimePackage/module/bytes", json!(157852)),

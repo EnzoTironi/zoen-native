@@ -5,6 +5,7 @@ use async_nats::{Client, HeaderMap};
 use bytes::Bytes;
 use futures_util::StreamExt;
 use protocol::{ClientFrame, Envelope, InviteCreated, Sequenced};
+use relay_admission::portable::{MAX_ENVELOPE_BYTES, MAX_FRAME_BYTES};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{sync::Arc, time::Duration};
@@ -120,7 +121,7 @@ impl Forwarder {
             .connect(url)
             .await?;
         anyhow::ensure!(
-            client.server_info().max_payload >= MAX_METADATA + crate::session::MAX_ENVELOPE + 1024,
+            client.server_info().max_payload >= MAX_METADATA + MAX_ENVELOPE_BYTES + 1024,
             "NATS max_payload is too small for the supported owner response"
         );
         let prefix = subject_prefix(cell);
@@ -165,7 +166,7 @@ impl Forwarder {
                             .as_ref()
                             .and_then(|h| h.get(FENCE_HEADER))
                             .and_then(|h| serde_json::from_str::<Request>(h.as_str()).ok());
-                        if size > crate::session::MAX_FRAME + 1024 {
+                        if size > MAX_FRAME_BYTES + 1024 {
                             encode(Err(Reject::no("invalid owner forwarding request")))
                         } else if let Some(Request {
                             fence,
@@ -348,7 +349,7 @@ async fn admit(
     env: Envelope,
     fence: Fence,
 ) -> Result<Sequencing, Reject> {
-    if env.stored_len() > crate::session::MAX_ENVELOPE {
+    if env.stored_len() > MAX_ENVELOPE_BYTES {
         return Err(Reject::no("too large"));
     }
     if !env.valid_invite() {
@@ -522,7 +523,7 @@ mod tests {
                     }
                 };
                 let bytes = encode(Ok(result));
-                assert!(bytes.len() < crate::session::MAX_FRAME);
+                assert!(bytes.len() < MAX_FRAME_BYTES);
                 let decoded = decode(&bytes).unwrap();
                 assert_eq!(matches!(decoded, Sequencing::Duplicate { .. }), duplicate);
                 let (Sequencing::New {

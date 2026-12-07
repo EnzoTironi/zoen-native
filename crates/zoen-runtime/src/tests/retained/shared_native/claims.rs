@@ -126,10 +126,9 @@ pub(super) async fn run() -> TestResult {
         f.finish().await;
         println!("shared native claim fault {fault}: one exact original nonce through SQL-first crash/ACK cuts, cold repeat never fresh, old actual SQL claim backup refused despite matching markers, stop request retains hold, zero admission/HTTP/bill/refund PASS");
     }
-    Box::pin(race()).await?;
     Ok(())
 }
-async fn race() -> TestResult {
+pub(super) async fn race() -> TestResult {
     let mut f = Fixture::with_shared_runtime().await?;
     f.grant("shared-claim-race").await?;
     f.message(ORIGINAL).await?;

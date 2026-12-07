@@ -139,7 +139,7 @@ impl<'a> LivePublication<'a> {
             expires: self.loaded.deadline(),
             update: SubjectUpdate {
                 subject,
-                next: publication_commitment(&previous, &publication.digest)?,
+                next: CaptureRefinement::Publication.apply(&previous, &publication.digest)?,
                 previous: Some(previous),
             },
         })

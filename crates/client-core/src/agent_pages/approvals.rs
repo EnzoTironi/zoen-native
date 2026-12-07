@@ -1,8 +1,8 @@
 //! Schema2 is a closed native Page contract inside the existing signed envelope.
 use super::{invalid, stale, AgentPageTurn, Client, R};
 use crate::{
-    agent_binary_documents::tool_approvals as shared,
     agent_page_tools as tools,
+    approvals::tool_review,
     engine::{ReqStatus, State},
     AgentRequestDto, AgentToolApprovalInput,
 };
@@ -34,16 +34,14 @@ pub(crate) fn parsed(p: &ToolProposal) -> R<(Value, Option<Value>)> {
         || p.version == 0
         || p.step >= 16
         || p.arguments_json.len() > tools::ARGUMENT_LIMIT
-        || p.continuation_json.len() > shared::CONTINUATION_LIMIT
+        || p.continuation_json.len() > types::MAX_TOOL_CONTINUATION_BYTES
         || p.gate_rule.is_empty()
         || p.gate_rule.len() > 256
     {
         return Err(invalid());
     }
     let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
-    if miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
-        != p.arguments_json
-    {
+    if types::canonical_json(&args).map_err(|_| invalid())? != p.arguments_json {
         return Err(invalid());
     }
     let command = tools::parse(&p.canonical_tool, &args).map_err(|_| invalid())?;
@@ -92,7 +90,7 @@ pub(crate) fn matches(state: &State, req: &AgentRequest, space: &str) -> bool {
     let Ok((ask, _)) = parsed(p) else {
         return false;
     };
-    let Some((source_sha, inbound_sha)) = shared::source_hash(state, space, &p.source, &p.serving)
+    let Some((source_sha, inbound_sha)) = state.tool_source_hashes(space, &p.source, &p.serving)
     else {
         return false;
     };
@@ -199,8 +197,7 @@ impl Client {
             version: current.version,
             sha256: current.prefix_sha256,
             canonical_tool: input.canonical_tool,
-            arguments_json: miniapps::deckcraft::agent_tools::canonical_json(&input.arguments)
-                .map_err(|_| invalid())?,
+            arguments_json: types::canonical_json(&input.arguments).map_err(|_| invalid())?,
             worker_binding: input.worker_binding,
             engine_revision: tools::REVISION.into(),
             continuation_json: input.continuation_json,
@@ -236,8 +233,8 @@ impl Client {
             }
             return Ok(e.request_dto(r));
         }
-        let operation = shared::operation(&p.canonical_tool);
-        let mut detail = shared::review_detail(&p, &current.title);
+        let operation = tool_review::operation(&p.canonical_tool);
+        let mut detail = tool_review::review_detail(&p, &current.title);
         if p.canonical_tool == "replace_page_block" {
             let args: Value = serde_json::from_str(&p.arguments_json).map_err(|_| invalid())?;
             let index = current

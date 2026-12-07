@@ -33,7 +33,34 @@ export function createBrowserDeadline() {
   };
 }
 
-export async function ownedBrowserResult(chrome, folder, path) {
+// Use Chromium input so the opaque child receives real focus and pointer coordinates.
+async function clickCenterIfPresent(send, session, selector) {
+  const point = await send(
+    "Runtime.evaluate",
+    {
+      expression: `(() => {
+        const rect = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();
+        return rect?.width && rect.height && { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      })()`,
+      returnByValue: true,
+    },
+    session,
+  );
+  const position = point.result?.value;
+  if (!position) return false;
+  await send("Page.bringToFront", {}, session);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...position }, session);
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await send(
+      "Input.dispatchMouseEvent",
+      { type, ...position, button: "left", clickCount: 1 },
+      session,
+    );
+  }
+  return true;
+}
+
+export async function ownedBrowserResult(chrome, folder, path, { clickCenterOf } = {}) {
   const child = spawn(
     chrome,
     [
@@ -129,6 +156,9 @@ export async function ownedBrowserResult(chrome, folder, path) {
         await send("Page.navigate", { url: `file://${path}` }, session);
         // Poll in real browser time: virtual-time dump-dom may finish before opaque child rendering.
         for (let at = 0; at < 100; at++) {
+          if (clickCenterOf && (await clickCenterIfPresent(send, session, clickCenterOf))) {
+            clickCenterOf = undefined;
+          }
           const result = await send(
             "Runtime.evaluate",
             {

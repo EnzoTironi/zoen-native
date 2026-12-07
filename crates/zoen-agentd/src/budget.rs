@@ -1,7 +1,7 @@
 //! Each owner's daily allowance of sandbox time, per heavy tier. Charged per second of
 //! running time; a suspended sandbox costs nothing (ADR 0028 §1).
 
-use crate::router::Tier;
+use crate::manifest::Tier;
 use serde::{Deserialize, Serialize};
 
 const DAY_MS: i64 = 86_400_000;

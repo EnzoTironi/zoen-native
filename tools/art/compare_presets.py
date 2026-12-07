@@ -1,5 +1,5 @@
 """Side-by-side of preset v1 ('A (atual)') vs v1-vivid ('B (vivo)') at 64 pt and 32 pt (@2x pixels), light and dark."""
-import sys, json, pathlib, zlib
+import sys, json, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont

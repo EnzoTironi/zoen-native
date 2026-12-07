@@ -7,6 +7,7 @@ pub mod gridcraft_registration;
 pub mod pdfcraft_registration;
 pub mod photocraft_registration;
 pub(crate) mod resource;
+pub(crate) mod tool_alias;
 pub mod wordcraft_registration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

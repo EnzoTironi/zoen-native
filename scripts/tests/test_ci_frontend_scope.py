@@ -23,7 +23,7 @@ class FrontendScopeTests(FrontendRepositoryFixture):
         self.assertFalse(result["run_rust"], result)
 
     def test_mixed_native_generated_config_and_unknown_inputs_keep_rust(self):
-        for path in ("Cargo.toml", "Cargo.lock", "crates/fixture/src/lib.rs", "build.rs",
+        for path in ("Cargo.toml", "Cargo.lock", "scripts/rust-version", "scripts/ci-install-rust.sh", "crates/fixture/src/lib.rs", "build.rs",
                      "scripts/dev.mjs", ".github/workflows/ci.yml", "devtools/input.ts",
                      "apps/zoen/app.config.ts", "apps/zoen/package.json", "apps/zoen/tsconfig.json",
                      "apps/zoen/modules/native.swift", "apps/zoen/src/core/generated/Command.ts",
@@ -157,6 +157,24 @@ class FrontendScopeTests(FrontendRepositoryFixture):
         SCOPE.FRONTEND_CONTRACTS.pop(SCOPE.RESOURCE_MANIFESTS[0])
         self.edit_frontend()
         self.assert_full(self.classify())
+
+    def test_pinned_blob_framing_and_missing_or_nonblob_inputs(self):
+        path = "contracts/fixture.bin"
+        body = b"line one\nline two\x00last byte"
+        SCOPE.FRONTEND_CONTRACTS[path] = hashlib.sha256(body).hexdigest()
+        self.write(path, body)
+        original = self.commit()
+        self.edit_frontend()
+        self.assertTrue(self.classify(base=original)["frontend_only"])
+        for directory in (False, True):
+            with self.subTest(directory=directory):
+                self.git("reset", "--hard", original)
+                Path(path).unlink()
+                if directory:
+                    self.write(path + "/leaf", body)
+                base = self.commit()
+                self.edit_frontend()
+                self.assert_full(self.classify(base=base))
 
     def test_contract_drift_in_either_endpoint_stays_full(self):
         for path in self.pins:

@@ -4,6 +4,7 @@
 mod ack;
 mod association;
 mod capture;
+pub(crate) mod capture_commitment;
 pub(crate) mod dispatch;
 mod policy;
 mod recovery;
@@ -16,6 +17,7 @@ use crate::{
     finance::{Finance, NativeDirectoryGuard},
     RuntimeAuthority, RuntimeError, SignedOwnerPolicy,
 };
+use capture_commitment::CaptureRefinement;
 use relay_admission::managed_images::{
     AnchorWriter, Checkpoint, Prepared, Recovery, RuntimeDeployment, SubjectUpdate,
 };
@@ -169,33 +171,27 @@ pub(crate) async fn inventory(
         let value = result
             .get_mut(&subject)
             .ok_or(RuntimeError::RestoreUnreconciled)?;
-        *value = crate::hash(
-            &serde_json::to_vec(&("runtime-capture-association/1", &*value, association))
-                .map_err(|_| RuntimeError::InvalidBinding)?,
-        );
+        *value = CaptureRefinement::Association.apply(value, &association)?;
     }
     for (subject, decisions) in captures.tools {
         let value = result
             .get_mut(&subject)
             .ok_or(RuntimeError::RestoreUnreconciled)?;
         for decision in decisions {
-            *value = crate::native::tool_decision_commitment(value, &decision)?;
+            *value = CaptureRefinement::ToolDecision.apply(value, &decision)?;
         }
     }
     for (subject, publication) in captures.publications {
         let value = result
             .get_mut(&subject)
             .ok_or(RuntimeError::RestoreUnreconciled)?;
-        *value = crate::native::publication_commitment(value, &publication)?;
+        *value = CaptureRefinement::Publication.apply(value, &publication)?;
     }
     for (subject, receipt) in captures.receipts {
         let value = result
             .get_mut(&subject)
             .ok_or(RuntimeError::RestoreUnreconciled)?;
-        *value = crate::hash(
-            &serde_json::to_vec(&("runtime-capture-receipt/1", &*value, receipt))
-                .map_err(|_| RuntimeError::InvalidBinding)?,
-        );
+        *value = CaptureRefinement::Receipt.apply(value, &receipt)?;
     }
     // A live provider must have room to retain its largest allowed result.
     // Unrelated transitions cannot consume another in-flight call's capacity.

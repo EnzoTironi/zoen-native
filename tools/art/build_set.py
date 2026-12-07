@@ -1,9 +1,10 @@
 """Build the Zoen default art set: stylize every base in _raw/base, export, write manifest, contact sheets, grid video."""
-import sys, json, zlib, pathlib, subprocess, tempfile, time
+import sys, json, pathlib, subprocess, tempfile, time
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import zoen_style as z
+from zoen_assets import default_seed as seed_of, export_asset
 
 ROOT = pathlib.Path("/workspace/zoen-assets/avatars-v1")
 RAW = ROOT / "_raw/base"
@@ -13,13 +14,11 @@ CUT = set(json.load(open(ROOT / "_cut.json"))) if (ROOT / "_cut.json").exists() 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 FONT_R = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
-def seed_of(slug): return zlib.crc32(slug.encode()) % 10000
-
 def _render(args):
     jid, kind, src, seed, crop = args
     t = time.time()
     frames, meta = z.stylize(Image.open(src), kind=kind, seed=seed, preset=z.DEFAULT_PRESET, crop=crop)
-    files = z.export_asset(frames, meta, ROOT / kind, jid)
+    files = export_asset(frames, meta, ROOT / kind, jid)
     return jid, meta, files, time.time() - t
 
 def build(only=None, workers=int(__import__("os").environ.get("ZOEN_WORKERS", "1"))):
@@ -127,7 +126,7 @@ def grid_video(man, path, cols=7, cell=150, seconds=4, fps=30):
         for t in range(n):
             img = base.copy()
             for i, fr in enumerate(anims):
-                k = (int(t * 10 / fps) + i) % len(fr)          # 10 fps boil, phase-offset per asset
+                k = (int(t * z.BOIL_FPS / fps) + i) % len(fr)          # 10 fps boil, phase-offset per asset
                 img.alpha_composite(fr[k], (20 + (i % cols) * cell + 7, 20 + (i // cols) * cell + 7))
             img.convert("RGB").save(f"{td}/{t:04d}.png")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", f"{td}/%04d.png", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",

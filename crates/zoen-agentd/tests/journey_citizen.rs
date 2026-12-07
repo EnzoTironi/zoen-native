@@ -124,8 +124,22 @@ async fn journey_owner_offline_creator_proposes_and_owner_device_approves_the_bo
     // No hard-coded booking module: domain lives in free JSON state.
     assert_eq!(spec.definition.state["business"], json!("barbershop"));
 
-    // Back online, the owner's own device approves and signs the citizen.
-    let bot = approve_agent(&o.device, &o.person, &spec).unwrap();
+    // The owner's device receives the same public proposal the host serialized.
+    let wire = serde_json::to_value(&spec)?;
+    assert_eq!(
+        wire,
+        json!({
+            "name": "Agenda do Bruno",
+            "handle": "agenda-bruno",
+            "glyph": "calendar",
+            "tint_hex": "#19B5A5",
+            "definition": spec.definition,
+        })
+    );
+    let received: zoen_agentd::AgentSpec =
+        serde_json::from_value::<zoen_agentd::citizen::AgentSpec>(wire)?;
+    assert_eq!(received, spec);
+    let bot = approve_agent(&o.device, &o.person, &received).unwrap();
     assert_eq!(bot.profile.kind, IdentityKind::Agent);
     assert_eq!(bot.profile.owner.as_deref(), Some(o.person.id.as_str()));
     assert!(bot.profile.owner_proof.is_some());

@@ -16,8 +16,7 @@ impl Client {
         let (_, proposal) = e.tool_resolution(request, hash)?;
         if proposal.schema != 2
             || proposal.canonical_tool != "replace_page_block"
-            || proposal.arguments_json
-                != miniapps::deckcraft::agent_tools::canonical_json(&args).map_err(|_| invalid())?
+            || proposal.arguments_json != types::canonical_json(&args).map_err(|_| invalid())?
             || proposal.artifact != turn.snapshot.artifact_id
             || proposal.device != turn.device
             || proposal.owner != turn.owner

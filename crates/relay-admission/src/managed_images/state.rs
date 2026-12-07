@@ -1,35 +1,8 @@
 use super::deployment::Binding;
+use super::digest::{digest, hash};
 use super::{subjects, SubjectUpdate};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-/// Locators bound to an actual SQL/FDB pairing and certified managed device.
-/// This structure is an observation, never a permission to dispatch or publish.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Deployment {
-    pub namespace: String,
-    pub witness: String,
-    pub source: String,
-    pub agent: String,
-    pub device: String,
-}
-impl std::fmt::Debug for Deployment {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Deployment { private pairing redacted }")
-    }
-}
-
-impl Deployment {
-    pub(super) fn valid(&self) -> bool {
-        [&self.namespace, &self.source, &self.agent, &self.device]
-            .into_iter()
-            .all(|value| {
-                !value.is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
-            })
-            && digest(&self.witness)
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,6 +25,11 @@ pub struct Prepared {
     pub subjects_after: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub intent: Option<String>,
+}
+
+impl Prepared {
+    /// Maximum wire length of the retained recovery intent.
+    pub const MAX_INTENT_BYTES: usize = 16_384;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +73,16 @@ impl State {
             prepared: None,
             subjects: BTreeMap::new(),
         })
+    }
+
+    fn subjects_valid(&self) -> bool {
+        subjects::valid(&self.subjects)
+            && (self.deployment.schema() == 3 || self.subjects.is_empty())
+            && self
+                .committed_effect
+                .as_ref()
+                .and_then(|effect| effect.subjects_after.as_ref())
+                == subjects::commitment(&self.subjects).as_ref()
     }
 
     pub fn valid(&self) -> bool {
@@ -189,7 +177,7 @@ pub(super) fn transition(
         || (!updates.is_empty() && subjects_after.is_none())
         || intent.is_some_and(|value| {
             value.is_empty()
-                || value.len() > 16_384
+                || value.len() > Prepared::MAX_INTENT_BYTES
                 || !value.bytes().all(|byte| {
                     byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=' | b'-' | b'_')
                 })
@@ -240,17 +228,4 @@ pub(super) fn transition(
         subjects_after: subjects_after.map(str::to_owned),
         intent: intent.map(str::to_owned),
     })
-}
-
-pub(super) fn hash(value: &impl Serialize) -> Option<String> {
-    serde_json::to_vec(value)
-        .ok()
-        .map(|bytes| event_log::sha256_hex(&bytes))
-}
-
-pub(super) fn digest(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }

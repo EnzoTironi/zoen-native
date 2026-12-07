@@ -10,6 +10,14 @@ export const cargoTooling = [
   'cargo_guard_configuration.py',
 ];
 
+export const androidCargoTooling = [
+  'build-android-core.sh',
+  'android-core-contract.py',
+  'fix-android-uniffi-callbacks.py',
+  'expo-android-guarded.mjs',
+  'expo-android-cargo-proxy.mjs',
+];
+
 // Shared by native cache inputs, guarded Cargo builds and external batch recipes.
 export const managedAppResourceInputs = [
   {

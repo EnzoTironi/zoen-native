@@ -1,6 +1,5 @@
 //! Closed owned-Excalidraw commands on the existing signed review authority.
 use crate::{
-    agent_binary_documents::tool_approvals as shared,
     engine::{Engine, State, R},
     AppDocumentDto, Client, CoreError,
 };

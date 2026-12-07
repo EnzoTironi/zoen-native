@@ -1,14 +1,12 @@
 //! Shared, closed DeckCraft command schema. Models supply data, never authority.
+use crate::binary::tool_alias;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+pub use types::canonical_json;
 #[derive(Clone, Debug)]
 pub struct Definition {
     pub name: String,
     pub description: String,
     pub parameters: Value,
-}
-fn hash(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
 }
 pub fn tools() -> Vec<Definition> {
     let base = json!({"artifactId":{"type":"string","minLength":1,"maxLength":128},"version":{"type":"integer","minimum":1,"maximum":4294967294_u32},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}});
@@ -52,34 +50,11 @@ pub fn recognizes(tool: &str) -> bool {
 /// Compact stable alias; the server mapping and required artifactId still
 /// retain/check the entire canonical ID, including its 72-character form.
 pub fn model_name(tool: &str, item: &str) -> Option<String> {
-    let digest = hash(item.as_bytes());
-    let name = format!("{tool}__{}", &digest[..40]);
-    (recognizes(tool)
-        && !item.is_empty()
-        && item.len() <= 128
-        && item
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-        && name.len() <= 64)
-        .then_some(name)
+    tool_alias::model_name(tool, item, recognizes)
 }
 pub fn is_model_name(name: &str) -> bool {
-    name.rsplit_once("__").is_some_and(|(tool, digest)| {
-        recognizes(tool)
-            && digest.len() == 40
-            && digest
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
+    tool_alias::is_model_name(name, recognizes)
 }
-/// Compact JSON with recursively sorted object keys, independent of serde_json's
-/// map feature. Arrays, scalar values and the caller's frozen input are preserved.
-pub fn canonical_json(value: &Value) -> serde_json::Result<String> {
-    let mut sorted = value.clone();
-    sorted.sort_all_objects();
-    serde_json::to_string(&sorted)
-}
-
 pub type ParsedCommand = (Option<u32>, Option<String>, Option<Value>);
 
 pub fn command(tool: &str, args: &Value) -> Result<ParsedCommand, String> {

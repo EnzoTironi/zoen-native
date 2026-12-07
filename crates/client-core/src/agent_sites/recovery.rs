@@ -1,11 +1,11 @@
 //! Continuation recovery validates existing effects; it cannot execute a call.
 use super::{
-    invalid, is_model_name, json, model_name, parse, review, shared, stale, Client, Command,
-    Engine, SiteSnapshot, Value, R, SCHEMA,
+    invalid, is_model_name, json, model_name, parse, review, stale, Client, Command, Engine,
+    SiteSnapshot, Value, R, SCHEMA,
 };
 impl Client {
     pub fn recover_site_tool_results(&self, request: &str, steps_json: &str) -> R<String> {
-        if steps_json.len() > shared::CONTINUATION_LIMIT {
+        if steps_json.len() > types::MAX_TOOL_CONTINUATION_BYTES {
             return Err(invalid());
         }
         let mut steps: Value = serde_json::from_str(steps_json).map_err(|_| invalid())?;
