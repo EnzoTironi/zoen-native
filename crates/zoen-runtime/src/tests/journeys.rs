@@ -2,7 +2,7 @@ use super::*;
 use std::{future::Future, pin::Pin};
 type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
 type Journey = Pin<Box<dyn Future<Output = TestResult>>>;
-type Phase = fn() -> Journey;
+pub(super) type Phase = fn() -> Journey;
 
 pub(super) async fn run() -> TestResult {
     let phases: Vec<Phase> = match std::env::var("ZOEN_RUNTIME_TEST_COHORT") {
@@ -86,6 +86,9 @@ pub(super) async fn run() -> TestResult {
                 || Box::pin(retained::shared_native::terminal::run()),
                 || Box::pin(native_custody()),
             ]
+        }
+        Ok(cohort) if cohort == "shared-policy-recovery" => {
+            vec![|| Box::pin(shared_policy_continuity::run())]
         }
         Ok(cohort) if cohort == "shared-native-recovery" => {
             vec![|| Box::pin(retained::shared_native::run())]
